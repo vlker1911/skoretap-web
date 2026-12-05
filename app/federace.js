@@ -1,0 +1,179 @@
+// Zápas turnaje nebo federace ve webové verzi (rozhodnuti/055, 058).
+//
+// Do 4. 12. 2026 šel turnajový zápas zapisovat jen v aplikaci pro Android
+// a na kurtu musel mít Android aspoň jeden hráč. Tady je totéž pro iPhone:
+// převzít zápas (QR na kurtu, odkaz, kód), počítat zamčeně podle pravidel
+// pořadatele, po každém bodu poslat stav, na konci potvrzení soupeřem.
+//
+// Stejné funkce na serveru jako aplikace (fed_app_*, migrace 018, 019),
+// stejné strojové skóre (Jadro.skoreFederace = core SkoreFederace).
+//
+// Zápas na síť nikdy nečeká: stav se drží ve frontě v telefonu (vždycky
+// jen poslední za zápas) a posílá se, jakmile je signál. Konec a potvrzení
+// přežijí zavření stránky.
+import { rpc } from './ucet.js';
+
+/**
+ * Z adresy aplikace: `#fz=KOD` (zápas) nebo `#ft=KOD&fk=KURT` (kurt
+ * turnaje). Vrací {zapas} / {turnaj, kurt}, nebo null.
+ */
+export function cilZOdkazu(hash) {
+  var q = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+  var cisty = function (s) { return String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+  var z = cisty(q.get('fz'));
+  if (z.length === 8) return { zapas: z };
+  var t = cisty(q.get('ft'));
+  var k = String(q.get('fk') || '').trim().slice(0, 40);
+  if (t.length === 8 && k) return { turnaj: t, kurt: k };
+  return null;
+}
+
+/** Zápas ze serveru podle cíle, nebo null (kód neplatí). Bez signálu výjimka. */
+export async function najdi(cil) {
+  if (cil.zapas) return await rpc('fed_app_nahled', { p_kod: cil.zapas });
+  return await rpc('fed_app_na_kurtu', { p_turnaj_kod: cil.turnaj, p_kurt: cil.kurt });
+}
+
+export async function prevezmi(kod) {
+  return await rpc('fed_app_prevezmi', { p_kod: kod });
+}
+
+/**
+ * Nastavení pro Jadro.zaloz z pravidel pořadatele, nebo null — pravidla,
+ * která web neumí (pak jen aplikace). Neznámou hodnotu nehádat
+ * (ponauceni.md, 18): radši odmítnout než počítat podle jiných pravidel.
+ */
+export function nastaveniZapasu(z, jmenoBarvy) {
+  var p = z.pravidla || {};
+  var format = p.format || 'klasicky';
+  var shoda = p.shoda || 'star_point';
+  if (['klasicky', 'americano'].indexOf(format) < 0) return null;
+  if (['star_point', 'vyhoda', 'golden_point'].indexOf(shoda) < 0) return null;
+  var tym = function (hraci, barva) {
+    var h = (hraci || []).map(function (x) { return typeof x === 'string' ? x : (x && x.jmeno) || ''; })
+      .map(function (x) { return x.replace(/\|/g, '').trim(); }).filter(Boolean).slice(0, 2);
+    return { barva: barva, hraci: h.length ? h : [jmenoBarvy[barva]] };
+  };
+  return {
+    format: format, shoda: shoda,
+    sety: Math.min(3, Math.max(1, Number(p.sety) || 2)),
+    superTieBreak: p.super_tie_break === true,
+    americanoDo: Math.min(99, Math.max(4, Number(p.americano_do) || 24)),
+    // Podle FIP se při 6:6 hraje tie-break, nikdo se neptá (jako aplikace).
+    ptatSeNaTieBreak: false,
+    tymy: [tym(z.tym_a, 'MODRA'), tym(z.tym_b, 'CERVENA')],
+    podavaTym: 0, podavaHrac: 0, volitPodani: true,
+  };
+}
+
+// ------------------------------------------------ fronta odesílání
+// {id zápasu: {skore, konec: null | 'dohrano' | důvod, potvrdit: null | true | false,
+//   krok?: 'potvrd' (konec prošel, zbývá potvrzení), nejisty?: true (odpověď na konec nedošla)}}
+var KLIC = 'skoretap.fedFronta';
+function fronta() { try { return JSON.parse(localStorage.getItem(KLIC) || '{}'); } catch (e) { return {}; } }
+function ulozFrontu(f) { try { localStorage.setItem(KLIC, JSON.stringify(f)); } catch (e) { /* plná paměť: zkusí se dál z RAM */ } }
+
+/** Stav po bodu. Přepíše starší, který ještě neodešel. */
+export function posliStav(id, skore) {
+  var f = fronta();
+  // Konec, který už čeká, se stavem nepřepisuje (po konci se nehraje).
+  if (f[id] && f[id].konec) return;
+  f[id] = { skore: skore, konec: null, potvrdit: null };
+  ulozFrontu(f);
+  odesli();
+}
+
+/** Konec zápasu: [duvod] null = dohráno; [potvrdit] null = pořadatel potvrzení nechce. */
+export function posliKonec(id, skore, duvod, potvrdit) {
+  var f = fronta();
+  f[id] = { skore: skore, konec: duvod || 'dohrano', potvrdit: potvrdit };
+  ulozFrontu(f);
+  odesli();
+}
+
+var bezi = false;
+var poOdeslani = null; // (id, ok) → stránka se dozví, že zápis už nejde
+export function priOdmitnuti(f) { poOdeslani = f; }
+
+// Změna položky fronty, pokud ji mezitím nic nepřepsalo. Mění i `c`, aby
+// se na konci dala porovnat s tím, co ve frontě leží.
+function uprav(id, c, zmena) {
+  var puvodni = JSON.stringify(c);
+  Object.assign(c, zmena);
+  var nyni = fronta();
+  if (nyni[id] && JSON.stringify(nyni[id]) === puvodni) { nyni[id] = c; ulozFrontu(nyni); }
+}
+
+// Konec a potvrzení soupeřem jsou dva kroky. Dřív šly jako jeden: když
+// konec prošel a potvrzení (nebo odpověď na konec) se ztratilo, další
+// pokus dostal od serveru „false" (zápas už je dohraný), položka se
+// zahodila, potvrzení soupeře se ztratilo a hráč viděl, že zápis už nejde
+// (kontrola 5. 12. 2026). Teď si fronta pamatuje, že konec prošel
+// (`krok: 'potvrd'`), a když odpověď na konec nedošla (`nejisty`), ověří
+// to potvrzením.
+async function odesliKonec(id, c) {
+  if (c.krok !== 'potvrd') {
+    var ok;
+    try {
+      ok = await rpc('fed_app_konec', {
+        p_zapas: id, p_skore: c.skore, p_tabule: '', p_prubeh: null,
+        p_duvod: c.konec === 'dohrano' ? null : c.konec,
+      });
+    } catch (e) {
+      // Bez odpovědi nevíme, jestli konec na server došel.
+      if (!/^chyba 4/.test(e.message)) uprav(id, c, { nejisty: true });
+      throw e;
+    }
+    if (!ok) {
+      // Odmítnutý konec po ztracené odpovědi: možná prošel napoprvé.
+      // Když jde potvrdit, prošel (potvrdit jde jen dohraný zápas).
+      if (c.nejisty && c.potvrdit !== null) return (await rpc('fed_app_potvrd', { p_zapas: id, p_ano: c.potvrdit })) === true;
+      return false;
+    }
+    if (c.potvrdit === null) return true;
+    uprav(id, c, { krok: 'potvrd' });
+  }
+  // „false" tady znamená, že potvrzovat už nejde (po hodině, už potvrzeno)
+  // — výsledek je ale zapsaný, hráči se nic nehlásí.
+  await rpc('fed_app_potvrd', { p_zapas: id, p_ano: c.potvrdit });
+  return true;
+}
+
+export async function odesli() {
+  if (bezi) return;
+  bezi = true;
+  try {
+    var f = fronta();
+    for (var id in f) {
+      var c = f[id];
+      var ok;
+      try {
+        if (!c.konec) {
+          ok = await rpc('fed_app_stav', { p_zapas: id, p_skore: c.skore, p_tabule: '', p_prubeh: null });
+        } else {
+          ok = await odesliKonec(id, c);
+        }
+      } catch (e) {
+        // Server zápis odmítl (4xx): opakovat nemá smysl, jinak by fronta
+        // stála navždy. Bez signálu, odhlášený nebo chyba serveru: zkusit znovu.
+        if (!/^chyba 4/.test(e.message)) break;
+        // Odmítnuté jen potvrzení: konec už je zapsaný, nic nehlásit (kontrola 5. 12. 2026).
+        ok = c.krok === 'potvrd';
+      }
+      // Mezitím mohl přijít novější stav — smaže se jen to, co odešlo.
+      var nyni = fronta();
+      if (nyni[id] && JSON.stringify(nyni[id]) === JSON.stringify(c)) { delete nyni[id]; ulozFrontu(nyni); }
+      if (ok === false && poOdeslani) poOdeslani(id);
+    }
+  } finally {
+    bezi = false;
+    // Stránka si překreslí „odesláno / čeká na signál".
+    window.dispatchEvent(new Event('skoretap-fed'));
+  }
+}
+
+/** Kolik zápasů čeká na odeslání. */
+export function ceka() { return Object.keys(fronta()).length; }
+
+setInterval(odesli, 5000);
+window.addEventListener('online', odesli);

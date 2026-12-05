@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skoretap — pro kluby a pořadatele</title>
+<meta name="description" content="Živé skóre padelu pro kluby, turnaje a federace. Ceník a co dostanete.">
+<link rel="apple-touch-icon" href="app/ikona-180.png">
+<link rel="icon" href="app/ikona-192.png">
+<!--
+  Pro kluby, pořadatele a federace s ceníkem (rozhodnuti/060, schváleno
+  4. 12. 2026; spuštění v lednu, obchod/spusteni-leden-2027.md). Ceny jsou
+  z 060; platby ještě nejsou postavené — proto „do spuštění plateb zdarma".
+  Stejný vzhled a přepínání jazyka jako index.html (app/jazyky.js);
+  anglické texty jdou do slovníku přes nastroje/web-texty.mjs.
+-->
+<style>
+  :root { --pozadi: #14141A; --pas: #1B1B23; --karta: rgba(255,255,255,.06); --text: #FFFFFF; --tlumeny: rgba(255,255,255,.7); --micek: #C8F000; --cara: rgba(255,255,255,.1); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--pozadi); color: var(--text); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--micek); }
+  .obal { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+  header { position: sticky; top: 0; z-index: 5; background: rgba(20,20,26,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--cara); }
+  header .obal { display: flex; align-items: center; gap: 16px; height: 64px; }
+  .logo { display: flex; align-items: center; gap: 10px; text-decoration: none; margin-right: auto; }
+  .ikona { width: 36px; height: 36px; border-radius: 9px; flex: none; }
+  .znacka { color: var(--micek); font-weight: 800; letter-spacing: .08em; font-size: 17px; }
+  .jazyk { background: none; border: 1px solid var(--cara); color: var(--text); border-radius: 8px; padding: 6px 9px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .tlacitko { display: inline-block; border-radius: 12px; padding: 12px 20px; font-weight: 800; text-decoration: none; text-align: center; }
+  .tlacitko.hlavni { background: var(--micek); color: #14141A; }
+  .tlacitko.druhe { border: 1px solid var(--cara); color: var(--text); }
+  section { padding: 56px 0; }
+  section.pas { background: var(--pas); }
+  h1 { font-size: clamp(32px, 5.5vw, 52px); line-height: 1.08; letter-spacing: -.02em; margin: 0 0 16px; }
+  h2 { font-size: clamp(24px, 3.6vw, 34px); line-height: 1.15; margin: 0 0 10px; }
+  h3 { font-size: 19px; margin: 6px 0 6px; }
+  p { color: var(--tlumeny); margin: 0; }
+  .uvod { font-size: 19px; max-width: 36em; margin: 0 0 24px; }
+  .podnadpis { max-width: 42em; margin: 0 0 28px; }
+  .akce { display: flex; flex-wrap: wrap; gap: 12px; }
+  .stitek { display: inline-block; font-size: 12px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #14141A; background: var(--micek); border-radius: 6px; padding: 3px 8px; }
+  .karty { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .karty.dve { grid-template-columns: repeat(2, 1fr); }
+  @media (max-width: 860px) { .karty, .karty.dve { grid-template-columns: 1fr; } }
+  .karta { background: var(--karta); border: 1px solid var(--cara); border-radius: 18px; padding: 22px; }
+  .karta.zvyraznena { border-color: rgba(200,240,0,.5); }
+  .karta ul { margin: 10px 0 0; padding-left: 18px; color: var(--tlumeny); }
+  .karta li + li { margin-top: 4px; }
+  .cena { font-size: 34px; font-weight: 800; color: var(--text); margin: 8px 0 2px; font-variant-numeric: tabular-nums; }
+  .cena small { font-size: 15px; font-weight: 600; color: var(--tlumeny); }
+  .drobne { font-size: 14px; color: var(--tlumeny); margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 16px; }
+  th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--cara); vertical-align: top; }
+  th { color: var(--tlumeny); font-weight: 600; font-size: 14px; }
+  td.c { font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .tip { background: linear-gradient(0deg, rgba(200,240,0,.08), rgba(200,240,0,.08)), var(--karta); border: 1px solid rgba(200,240,0,.3); border-radius: 18px; padding: 20px 22px; margin-top: 18px; }
+  .tip b { color: var(--text); }
+  .otazky details { border-bottom: 1px solid var(--cara); padding: 14px 0; }
+  .otazky summary { cursor: pointer; font-weight: 700; }
+  .otazky details p { margin-top: 8px; }
+  footer { border-top: 1px solid var(--cara); padding: 28px 0 44px; color: var(--tlumeny); font-size: 15px; }
+  footer .obal { display: flex; flex-wrap: wrap; gap: 14px 22px; }
+  footer a { color: var(--tlumeny); }
+  html[lang="cs"] [lang="en"]:not(html), html:not([lang="cs"]) [lang="cs"]:not(html) { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="obal">
+    <a class="logo" href="index.html">
+      <svg class="ikona" viewBox="18 18 72 72" aria-hidden="true">
+        <rect x="18" y="18" width="72" height="72" fill="#003D7C"/>
+        <circle cx="54" cy="54" r="31" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="3.5"/>
+        <circle cx="54" cy="54" r="23" fill="none" stroke="#fff" stroke-opacity=".38" stroke-width="3.5"/>
+        <clipPath id="micek"><circle cx="54" cy="54" r="14"/></clipPath>
+        <circle cx="54" cy="54" r="14" fill="#C8F000"/>
+        <g clip-path="url(#micek)" fill="none" stroke="#003D7C" stroke-opacity=".55" stroke-width="2.24" stroke-linecap="round">
+          <path d="M39.3 46.3 Q52.6 54 39.3 61.7"/><path d="M68.7 46.3 Q55.4 54 68.7 61.7"/>
+        </g>
+      </svg>
+      <span class="znacka">SKORETAP</span>
+    </a>
+    <span class="jazyk" id="jazyk"></span>
+    <a class="tlacitko hlavni" href="mailto:roman@romanvlk.cz"><span lang="cs">Napište nám</span><span lang="en">Get in touch</span></a>
+  </div>
+</header>
+
+<main>
+<section>
+  <div class="obal">
+    <span class="stitek"><span lang="cs">Do spuštění plateb zdarma</span><span lang="en">Free until payments launch</span></span>
+    <h1><span lang="cs">Živé skóre pro váš klub, turnaje a federaci.</span><span lang="en">Live scores for your club, tournaments and federation.</span></h1>
+    <p class="uvod"><span lang="cs">Hráči počítají na hodinkách nebo v telefonu, vy ukazujete skóre všech kurtů na televizi, na webu a v přenosu. Bez nového rezervačního systému a bez hardwaru.</span><span lang="en">Players keep score on their watch or phone, you show every court on the TV, on your website and in the stream. No new booking system, no hardware.</span></p>
+    <div class="akce">
+      <a class="tlacitko hlavni" href="mailto:roman@romanvlk.cz"><span lang="cs">Chci Skoretap v klubu</span><span lang="en">I want Skoretap in my club</span></a>
+      <a class="tlacitko druhe" href="turnaje.html"><span lang="cs">Založit turnaj</span><span lang="en">Run a tournament</span></a>
+    </div>
+  </div>
+</section>
+
+<section class="pas">
+  <div class="obal">
+    <h2><span lang="cs">Co u jiných nenajdete</span><span lang="en">What you won't find elsewhere</span></h2>
+    <p class="podnadpis"><span lang="cs">Srovnali jsme 22 systémů pro padel. Tyhle tři věci jsme nenašli u žádného z nich.</span><span lang="en">We compared 22 padel systems. We found none of these three in any of them.</span></p>
+    <div class="karty">
+      <div class="karta"><h3><span lang="cs">Turnaj se posouvá sám</span><span lang="en">The schedule moves by itself</span></h3><p><span lang="cs">Když se zápas protáhne, rozpis dalších se přepočítá podle skutečných časů z kurtů. Pevné časy se nehnou.</span><span lang="en">When a match runs long, the next matches are rescheduled from the real times on court. Fixed times stay put.</span></p></div>
+      <div class="karta"><h3><span lang="cs">Hráči vědí, kdy hrají</span><span lang="en">Players know when they play</span></h3><p><span lang="cs">Při přihlášce zadají, kdy můžou hrát, a dostanou upozornění, když se jejich zápas posune.</span><span lang="en">They enter when they can play when signing up, and get a notice when their match moves.</span></p></div>
+      <div class="karta"><h3><span lang="cs">Skóre z hodinek do turnaje</span><span lang="en">Score from the watch to the tournament</span></h3><p><span lang="cs">Bod po bodu, živě, rovnou do výsledků turnaje, na televizi a do přenosu.</span><span lang="en">Point by point, live, straight to the tournament results, the TV and the stream.</span></p></div>
+    </div>
+  </div>
+</section>
+
+<section id="kluby">
+  <div class="obal">
+    <h2><span lang="cs">Pro kluby</span><span lang="en">For clubs</span></h2>
+    <p class="podnadpis"><span lang="cs">Základ je zdarma. Za televizi, web a napojení platíte podle velikosti klubu. První 3 měsíce zdarma, bez karty.</span><span lang="en">The basics are free. TV, website and integration are priced by club size. First 3 months free, no card needed.</span></p>
+    <div class="karty dve">
+      <div class="karta">
+        <h3><span lang="cs">Zdarma</span><span lang="en">Free</span></h3>
+        <ul>
+          <li><span lang="cs">QR kód klubu na kurty a plakáty</span><span lang="en">Club QR code for courts and posters</span></li>
+          <li><span lang="cs">Stránka klubu na skoretap.com</span><span lang="en">Club page on skoretap.com</span></li>
+          <li><span lang="cs">Hráči posílají klubu své zápasy (se svým souhlasem)</span><span lang="en">Players send their matches to the club (with their consent)</span></li>
+        </ul>
+      </div>
+      <div class="karta zvyraznena">
+        <h3><span lang="cs">Skoretap pro kluby</span><span lang="en">Skoretap for clubs</span></h3>
+        <ul>
+          <li><span lang="cs">Televize v klubu se živým skóre všech kurtů</span><span lang="en">Club TV with live scores from every court</span></li>
+          <li><span lang="cs">Okénko se skóre na web klubu</span><span lang="en">Live score widget for the club website</span></li>
+          <li><span lang="cs">Skóre do obrazu vaší kamery (OBS) a přenos na YouTube</span><span lang="en">Score in your own camera picture (OBS) and YouTube streaming</span></li>
+          <li><span lang="cs">Loga sponzorů na televizi a v okénku</span><span lang="en">Sponsor logos on the TV and in the widget</span></li>
+          <li><span lang="cs">Napojení na váš systém (API)</span><span lang="en">Connection to your system (API)</span></li>
+          <li><span lang="cs">Turnaje v klubu zdarma</span><span lang="en">Tournaments at your club for free</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="karty" style="margin-top:16px">
+      <div class="karta"><h3><span lang="cs">Malý klub</span><span lang="en">Small club</span></h3><p><span lang="cs">do 4 kurtů</span><span lang="en">up to 4 courts</span></p><div class="cena">29 € <small><span lang="cs">měsíčně</span><span lang="en">per month</span></small></div><p class="drobne"><span lang="cs">nebo 290 € ročně</span><span lang="en">or €290 per year</span></p></div>
+      <div class="karta"><h3><span lang="cs">Střední klub</span><span lang="en">Medium club</span></h3><p><span lang="cs">5–8 kurtů</span><span lang="en">5–8 courts</span></p><div class="cena">49 € <small><span lang="cs">měsíčně</span><span lang="en">per month</span></small></div><p class="drobne"><span lang="cs">nebo 490 € ročně</span><span lang="en">or €490 per year</span></p></div>
+      <div class="karta"><h3><span lang="cs">Velký klub</span><span lang="en">Large club</span></h3><p><span lang="cs">9 a víc kurtů</span><span lang="en">9 or more courts</span></p><div class="cena">79 € <small><span lang="cs">měsíčně</span><span lang="en">per month</span></small></div><p class="drobne"><span lang="cs">nebo 790 € ročně</span><span lang="en">or €790 per year</span></p></div>
+    </div>
+    <div class="tip"><b><span lang="cs">Ať vás Skoretap nic nestojí:</span><span lang="en">Make Skoretap pay for itself:</span></b> <span lang="cs">prodejte místo pro logo na televizi a v okénku sponzorovi. Kamery MATCHi TV stojí pro 4 kurty asi 100 € měsíčně jen za kamery — Skoretap ke kameře, kterou už máte, přidá skóre a turnaje za 29 €.</span><span lang="en">sell the logo space on the TV and the widget to a sponsor. MATCHi TV cameras cost about €100 a month for 4 courts, cameras only — Skoretap adds scores and tournaments to the camera you already have for €29.</span></div>
+  </div>
+</section>
+
+<section class="pas" id="poradatele">
+  <div class="obal">
+    <h2><span lang="cs">Pro pořadatele turnajů</span><span lang="en">For tournament organisers</span></h2>
+    <p class="podnadpis"><span lang="cs">Přihlášky, los, rozpis po kurtech, živé výsledky a posouvání podle skutečných časů. Malé turnaje zdarma.</span><span lang="en">Sign-ups, draw, court schedule, live results and rescheduling from real times. Small tournaments are free.</span></p>
+    <table>
+      <tr><th><span lang="cs">Turnaj</span><span lang="en">Tournament</span></th><th><span lang="cs">Cena</span><span lang="en">Price</span></th></tr>
+      <tr><td><span lang="cs">Do 8 týmů</span><span lang="en">Up to 8 teams</span></td><td class="c"><span lang="cs">zdarma, vždycky</span><span lang="en">free, always</span></td></tr>
+      <tr><td><span lang="cs">9–16 týmů</span><span lang="en">9–16 teams</span></td><td class="c">19 €</td></tr>
+      <tr><td><span lang="cs">17–32 týmů</span><span lang="en">17–32 teams</span></td><td class="c">29 €</td></tr>
+      <tr><td><span lang="cs">Nad 32 týmů</span><span lang="en">Over 32 teams</span></td><td class="c">49 €</td></tr>
+    </table>
+    <p class="drobne"><span lang="cs">První 3 větší turnaje každého pořadatele zdarma. Turnaje v klubu se Skoretapem pro kluby jsou zdarma. Formáty: skupiny, pavouk, Americano, každý s každým, Final Four, pásma o umístění; další formáty a ligy přidáváme.</span><span lang="en">An organiser's first 3 larger tournaments are free. Tournaments at a club with Skoretap for clubs are free. Formats: groups, knockout, Americano, round robin, Final Four, placement brackets; more formats and leagues are coming.</span></p>
+    <div class="akce" style="margin-top:20px"><a class="tlacitko hlavni" href="turnaje.html"><span lang="cs">Založit turnaj</span><span lang="en">Run a tournament</span></a></div>
+  </div>
+</section>
+
+<section id="federace">
+  <div class="obal">
+    <h2><span lang="cs">Pro federace</span><span lang="en">For federations</span></h2>
+    <div class="karty dve">
+      <div class="karta">
+        <h3><span lang="cs">Základ</span><span lang="en">Basic</span></h3>
+        <div class="cena"><span lang="cs">zdarma</span><span lang="en">free</span></div>
+        <ul>
+          <li><span lang="cs">Zapisování skóre na kurtu podle pravidel FIP, potvrzení soupeřem</span><span lang="en">Score keeping on court by the FIP rules, confirmed by the opponents</span></li>
+          <li><span lang="cs">Živé výsledky, rozpis z Excelu nebo přes API</span><span lang="en">Live results, schedule from Excel or through the API</span></li>
+        </ul>
+      </div>
+      <div class="karta">
+        <h3><span lang="cs">Plná verze</span><span lang="en">Full version</span></h3>
+        <div class="cena">99–299 € <small><span lang="cs">měsíčně podle velikosti</span><span lang="en">per month by size</span></small></div>
+        <ul>
+          <li><span lang="cs">Vlastní vzhled a doména</span><span lang="en">Your own look and domain</span></li>
+          <li><span lang="cs">Žebříček podle řádu federace, licence, registr hráčů</span><span lang="en">Ranking by your rules, licences, player register</span></li>
+          <li><span lang="cs">Ligy a podpora s rychlou odpovědí</span><span lang="en">Leagues and fast support</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="drobne"><a href="federace.html"><span lang="cs">Jak to funguje pro federace →</span><span lang="en">How it works for federations →</span></a></p>
+  </div>
+</section>
+
+<section class="pas">
+  <div class="obal otazky">
+    <h2><span lang="cs">Časté otázky</span><span lang="en">Questions</span></h2>
+    <details><summary><span lang="cs">Musíme měnit rezervační systém?</span><span lang="en">Do we have to change our booking system?</span></summary><p><span lang="cs">Ne. Skoretap funguje vedle Playtomicu, MATCHi i jiných systémů.</span><span lang="en">No. Skoretap works next to Playtomic, MATCHi and other systems.</span></p></details>
+    <details><summary><span lang="cs">Potřebujeme nějaký hardware?</span><span lang="en">Do we need any hardware?</span></summary><p><span lang="cs">Ne. Stačí televize s prohlížečem. Skóre zapisují hráči na svých hodinkách nebo telefonech.</span><span lang="en">No. A TV with a browser is enough. Players keep score on their own watches or phones.</span></p></details>
+    <details><summary><span lang="cs">Kdy se začne platit?</span><span lang="en">When do we start paying?</span></summary><p><span lang="cs">Platby spouštíme na jaře 2027. Do té doby je všechno zdarma, a potom ještě 3 měsíce na vyzkoušení.</span><span lang="en">Payments launch in spring 2027. Until then everything is free, and then you still get 3 months to try it.</span></p></details>
+    <details><summary><span lang="cs">Co hráči a jejich údaje?</span><span lang="en">What about players and their data?</span></summary><p><span lang="cs">Hráč rozhoduje sám, kterému klubu pošle zápasy a jestli se jménem. Hráči mají Skoretap zdarma.</span><span lang="en">Each player decides which club gets their matches and whether with their name. Skoretap is free for players.</span></p></details>
+    <details><summary><span lang="cs">Ceny jsou s DPH?</span><span lang="en">Do prices include VAT?</span></summary><p><span lang="cs">Ceny jsou bez DPH.</span><span lang="en">Prices exclude VAT.</span></p></details>
+    <div class="akce" style="margin-top:24px"><a class="tlacitko hlavni" href="mailto:roman@romanvlk.cz"><span lang="cs">Napište nám</span><span lang="en">Get in touch</span></a></div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="obal">
+    <a href="index.html"><span lang="cs">Úvod</span><span lang="en">Home</span></a>
+    <a href="turnaje.html"><span lang="cs">Turnaje</span><span lang="en">Tournaments</span></a>
+    <a href="federace.html"><span lang="cs">Pro federace</span><span lang="en">For federations</span></a>
+    <a href="faq.html"><span lang="cs">Časté otázky</span><span lang="en">FAQ</span></a>
+    <a href="soukromi.html"><span lang="cs">Zásady soukromí</span><span lang="en">Privacy</span></a>
+  </div>
+</footer>
+
+<script>
+  var h = document.documentElement;
+  var volba = new URLSearchParams(location.search).get('lang');
+  try { volba = volba || localStorage.getItem('skoretap.jazyk'); } catch (e) { /* bez paměti */ }
+  h.lang = (volba || (navigator.language || 'cs')).slice(0, 2).toLowerCase() === 'cs' ? 'cs' : 'en';
+  import('./app/jazyky.js').then(async function (J) {
+    var k = J.zvolenyJazyk();
+    J.vyberJazyka(document.getElementById('jazyk'), k);
+    J.prelozStranku(k, await J.nactiSlovnik(k, 'app/'));
+  });
+</script>
+</body>
+</html>
