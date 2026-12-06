@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Skoretap — skóre do obrazu kamery</title>
+<!--
+  Skóre do obrazu kamery klubu (rozhodnuti/057, bod 1).
+
+  Klub si stránku vloží do OBS, vMixu nebo jiného programu jako
+  „Prohlížeč / Browser source" přes obraz své kamery. Pozadí je
+  průhledné, vidět je jen tabulka se skóre.
+
+    skoretap.com/obraz.html?t=KOD&kurt=1   turnaj: co se právě hraje na kurtu 1
+    skoretap.com/obraz.html?klub=ID        klub: nejnovější živý zápas klubu
+                                           (pro klub s jednou kamerou)
+  Volby:
+    &pozice=dl | dp | hl | hp   dole vlevo (výchozí), dole vpravo, nahoře…
+    &velikost=150               velikost v procentech (výchozí 100)
+    &lang=en                    anglicky
+
+  Data jsou tatáž jako na stránce turnaje (tur_verejny) a v televizi klubu
+  (okenko): jen zveřejněné turnaje a zápasy hráčů, kteří to klubu povolili.
+  Když se nic nehraje nebo spojení vypadne, tabulka zmizí — staré skóre
+  se v přenosu nesmí tvářit jako živé. Všechno se kreslí jako text.
+-->
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #fff; }
+  #tabule { position: fixed; display: none; font-size: calc(22px * var(--v, 1)); }
+  #tabule.dl { left: 2.2vw; bottom: 3vh; } #tabule.dp { right: 2.2vw; bottom: 3vh; }
+  #tabule.hl { left: 2.2vw; top: 3vh; } #tabule.hp { right: 2.2vw; top: 3vh; }
+  .ram { background: rgba(20,20,26,.92); border-radius: .35em; overflow: hidden; box-shadow: 0 .15em .6em rgba(0,0,0,.35); }
+  .radek { display: flex; align-items: stretch; height: 1.75em; }
+  .radek + .radek { border-top: 1px solid rgba(255,255,255,.14); }
+  .prouzek { width: .28em; flex: none; }
+  .jmena { min-width: 7em; max-width: 14em; padding: 0 .6em; display: flex; align-items: center; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .micek { flex: none; width: .9em; display: flex; align-items: center; justify-content: center; }
+  .micek i { width: .38em; height: .38em; border-radius: 50%; background: #C8F000; }
+  .cislo { flex: none; width: 1.35em; display: flex; align-items: center; justify-content: center; font-weight: 800; font-variant-numeric: tabular-nums; color: rgba(255,255,255,.55); }
+  .cislo.vyhral, .cislo.ted { color: #fff; }
+  .body { flex: none; width: 2.2em; display: flex; align-items: center; justify-content: center; background: #C8F000; color: #14141A; font-weight: 850; font-variant-numeric: tabular-nums; }
+  .pata { display: flex; justify-content: space-between; gap: 1em; padding: .18em .6em; font-size: .5em; font-weight: 700; letter-spacing: .08em; color: rgba(255,255,255,.7); background: rgba(20,20,26,.92); }
+  .pata b { color: #C8F000; }
+</style>
+</head>
+<body>
+<div id="tabule"></div>
+<script type="module">
+  import { SERVER, KLIC } from './app/ucet.js';
+  import * as Tur from './app/turnaje/turnaj.mjs';
+
+  var q = new URLSearchParams(location.search);
+  var kod = (q.get('t') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  var kurt = (q.get('kurt') || '').trim();
+  var klub = q.get('klub') || '';
+  var pozice = /^(dl|dp|hl|hp)$/.test(q.get('pozice') || '') ? q.get('pozice') : 'dl';
+  var velikost = Math.min(400, Math.max(40, parseInt(q.get('velikost') || '100', 10) || 100));
+  var en = !/^cs|^sk/.test((q.get('lang') || 'cs').toLowerCase());
+  var X = en ? { kurt: 'COURT', zive: 'LIVE' } : { kurt: 'KURT', zive: 'ŽIVĚ' };
+  var BARVY = { MODRA: '#003D7C', CERVENA: '#E30613', ZELENA: '#1E7A3C', ZLUTA: '#E0B400', BILA: '#E9E9EE', CERNA: '#3A3A46' };
+  var BARVY_JMENA = en
+    ? { MODRA: 'Blue', CERVENA: 'Red', ZELENA: 'Green', ZLUTA: 'Yellow', BILA: 'White', CERNA: 'Black' }
+    : { MODRA: 'Modří', CERVENA: 'Červení', ZELENA: 'Zelení', ZLUTA: 'Žlutí', BILA: 'Bílí', CERNA: 'Černí' };
+  var TICHO_MS = 60 * 60 * 1000;   // jako televize: po hodině ticha zápas neběží
+  var VYPADEK_MS = 30 * 1000;      // bez odpovědi déle → tabulku schovat
+  var OBNOVA_MS = kod ? 5000 : 10000;
+
+  var tabule = document.getElementById('tabule');
+  tabule.className = pozice;
+  tabule.style.setProperty('--v', velikost / 100);
+  var posledni = 0;
+
+  function el(tag, trida, text) { var e = document.createElement(tag); if (trida) e.className = trida; if (text != null) e.textContent = text; return e; }
+
+  // Jeden řádek: barva, jména, kdo podává, sety, body.
+  function radek(t, i, z) {
+    var r = el('div', 'radek');
+    var pr = el('span', 'prouzek'); pr.style.background = t.barva || 'transparent'; r.appendChild(pr);
+    r.appendChild(el('span', 'jmena', t.jmena));
+    var m = el('span', 'micek'); if (z.podava === i) m.appendChild(el('i')); r.appendChild(m);
+    z.sety.forEach(function (s, k) {
+      var posledni = k === z.sety.length - 1 && z.setBezi;
+      r.appendChild(el('span', 'cislo' + (posledni ? ' ted' : (s[i] > s[1 - i] ? ' vyhral' : '')), String(s[i])));
+    });
+    if (z.body) r.appendChild(el('span', 'body', String(z.body[i])));
+    return r;
+  }
+
+  // z = { tymy: [{jmena, barva}, …], sety: [[a,b]…], setBezi, body: [a,b]|null, podava: 0|1|null, popis }
+  function kresli(z) {
+    tabule.textContent = '';
+    if (!z) { tabule.style.display = 'none'; return; }
+    var ram = el('div', 'ram');
+    ram.appendChild(radek(z.tymy[0], 0, z));
+    ram.appendChild(radek(z.tymy[1], 1, z));
+    var pata = el('div', 'pata');
+    var vlevo = el('span'); vlevo.appendChild(el('b', '', 'SKORETAP'));
+    pata.appendChild(vlevo);
+    pata.appendChild(el('span', '', z.popis || X.zive));
+    ram.appendChild(pata);
+    tabule.appendChild(ram);
+    tabule.style.display = 'block';
+  }
+
+  // ---- turnaj: co se hraje na kurtu ----
+  function jmenaTurnaje(d) {
+    var n = d.nastaveni || {}; n.kola = n.kola || [];
+    var cislo = (d.zapasy[0] && d.zapasy[0].cislo.split('/')[0]) || '';
+    var strana = function (x) { return (Array.isArray(x) ? x : [x]).map(function (id) { return Tur.jmeno(n, id); }).join(' / '); };
+    var jm = new Map();
+    n.kola.forEach(function (k, r) { k.zapasy.forEach(function (m, i) { jm.set(cislo + '/K' + (r + 1) + '-' + (i + 1), [strana(m.a), strana(m.b)]); }); });
+    Tur.stavPlayoffu(n, cislo, d.zapasy).forEach(function (p) {
+      p.kola.forEach(function (kolo, k) { kolo.forEach(function (m, i) {
+        if (m.volny || !m.a || !m.b) return;
+        jm.set(p.predpona + (k + 1) + '-' + (i + 1), [Tur.jmeno(n, m.a), Tur.jmeno(n, m.b)]);
+      }); });
+      if (p.o3zapas && p.o3zapas.a && p.o3zapas.b) jm.set(p.o3zapas.cislo, [Tur.jmeno(n, p.o3zapas.a), Tur.jmeno(n, p.o3zapas.b)]);
+    });
+    return jm;
+  }
+
+  async function turnaj() {
+    var odp = await fetch(SERVER + '/rest/v1/rpc/tur_verejny', {
+      method: 'POST', headers: { apikey: KLIC, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_kod: kod })
+    });
+    if (!odp.ok) throw new Error(odp.status);
+    var d = await odp.json();
+    posledni = Date.now();
+    if (!d || d.zruseno || !Array.isArray(d.zapasy)) return null;
+    var z = d.zapasy.find(function (x) { return String(x.kurt) === kurt && x.stav === 'bezi'; });
+    if (!z) return null;
+    var jm = jmenaTurnaje(d).get(z.cislo) || ['', ''];
+    var s = z.skore || {};
+    var americano = Array.isArray(s.body) && !s.sety;
+    return {
+      tymy: [{ jmena: jm[0] }, { jmena: jm[1] }],
+      sety: americano ? [] : (s.sety || []),
+      setBezi: !americano,
+      body: Array.isArray(s.body) ? s.body : null,
+      podava: null,
+      popis: X.kurt + ' ' + kurt,
+    };
+  }
+
+  // ---- klub: nejnovější živý zápas ----
+  async function klubovy() {
+    var odp = await fetch(SERVER + '/functions/v1/okenko?klub=' + encodeURIComponent(klub));
+    if (!odp.ok) throw new Error(odp.status);
+    var d = await odp.json();
+    posledni = Date.now();
+    var ted = Date.now();
+    var zive = (d.zapasy || []).filter(function (z) { return !z.dohrano && ted - Date.parse(z.upraven) < TICHO_MS; })
+      .sort(function (a, b) { return Date.parse(b.upraven) - Date.parse(a.upraven); });
+    var z = zive[0];
+    if (!z) return null;
+    var tym = function (i) {
+      var t = (z.tymy || [])[i] || {};
+      var kdo = (t.hraci && t.hraci.length) ? t.hraci.join(' / ') : (BARVY_JMENA[t.barva] || '');
+      return { jmena: kdo, barva: BARVY[t.barva] };
+    };
+    return {
+      tymy: [tym(0), tym(1)],
+      sety: (z.sety || []).concat([z.gemy || [0, 0]]),
+      setBezi: true,
+      body: z.body || null,
+      podava: z.podava === 0 || z.podava === 1 ? z.podava : null,
+      popis: X.zive,
+    };
+  }
+
+  async function nacti() {
+    try { kresli(await (kod ? turnaj() : klubovy())); }
+    catch (e) { if (Date.now() - posledni > VYPADEK_MS) kresli(null); }
+  }
+
+  var platne = (kod.length === 8 && kurt) || /^[a-z0-9_]{2,40}$/.test(klub);
+  if (platne) { nacti(); setInterval(nacti, OBNOVA_MS); }
+  // Hlídání výpadku i mezi dotazy: staré skóre schovat.
+  setInterval(function () { if (posledni && Date.now() - posledni > VYPADEK_MS) kresli(null); }, 5000);
+</script>
+</body>
+</html>
