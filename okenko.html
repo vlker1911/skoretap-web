@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skoretap — zápasy klubu</title>
+<link rel="icon" href="/app/ikona-192.png">
+<!--
+  Okénko na webu klubu (rozhodnuti/043, kapitola 2).
+  Klub vloží:
+    <iframe src="https://skoretap.com/okenko.html?klub=<id>" style="width:100%;height:520px;border:0"></iframe>
+  Volby v adrese: &lang=en (anglicky), &vzhled=svetly (světlé pozadí).
+  Data jsou ze serverové funkce `okenko` — jen zápasy hráčů, kteří to
+  klubu povolili; jména jen se souhlasem. Stránka nic neukládá.
+-->
+<style>
+  :root { --pozadi: #14141A; --karta: rgba(255,255,255,.06); --text: #FFFFFF; --tlumeny: rgba(255,255,255,.6); --micek: #C8F000; --cara: rgba(255,255,255,.1); }
+  :root.svetly { --pozadi: #FFFFFF; --karta: #F2F2F5; --text: #14141A; --tlumeny: rgba(20,20,26,.6); --micek: #6E8A00; --cara: rgba(20,20,26,.1); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--pozadi); color: var(--text); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { padding: 12px; }
+  .hlava { display: flex; align-items: baseline; justify-content: space-between; margin: 0 4px 10px; }
+  .znacka { color: var(--micek); font-weight: 800; letter-spacing: .08em; font-size: 12px; }
+  h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--tlumeny); margin: 14px 4px 6px; }
+  .zapas { background: var(--karta); border-radius: 14px; padding: 8px 12px; margin-bottom: 8px; }
+  .radek { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+  .radek + .radek { border-top: 1px solid var(--cara); }
+  .proužek { width: 6px; align-self: stretch; border-radius: 3px; flex: none; }
+  .jmena { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .micek { width: 9px; height: 9px; border-radius: 50%; background: var(--micek); flex: none; }
+  .cisla { display: flex; gap: 10px; font-variant-numeric: tabular-nums; font-weight: 700; }
+  .cisla span { min-width: 1.2em; text-align: center; }
+  .cisla .set { color: var(--tlumeny); font-weight: 600; }
+  .cisla .vyhral { color: var(--text); }
+  .cisla .body { color: var(--micek); min-width: 2.2em; }
+  .pata { color: var(--tlumeny); font-size: 12px; margin-top: 2px; }
+  .ziveTecka { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #FF3B2F; margin-right: 6px; vertical-align: middle; }
+  .prazdno { color: var(--tlumeny); margin: 24px 4px; }
+</style>
+</head>
+<body>
+<main>
+  <div class="hlava"><span class="znacka">SKORETAP</span><span class="pata" id="obnoveno"></span></div>
+  <div id="obsah"><p class="prazdno" id="nacitam"></p></div>
+</main>
+<script>
+  var FUNKCE = 'https://pvnajakrgtbzbuqxjecx.supabase.co/functions/v1/okenko';
+  var p = new URLSearchParams(location.search);
+  var klub = p.get('klub') || '';
+  // Jazyk volí klub v adrese (&lang=de); bez něj česky. Vše mimo češtinu
+  // je angličtina, jiné jazyky ji přeloží slovník (app/jazyky.js).
+  var jazyk = /^[a-z]{2}$/.test(p.get('lang') || '') ? p.get('lang') : 'cs';
+  var en = jazyk !== 'cs';
+  if (p.get('vzhled') === 'svetly') document.documentElement.classList.add('svetly');
+  document.documentElement.lang = jazyk;
+
+  var T = en ? {
+    zive: 'Live', dohrane: 'Finished', nic: 'No matches right now.', spatne: 'The club address in the link is wrong.',
+    nacitam: 'Loading…', chyba: 'Could not load. Trying again…', pred: 'min ago', ted: 'just now',
+    barvy: { MODRA: 'Blue', CERVENA: 'Red', ZELENA: 'Green', ZLUTA: 'Yellow', BILA: 'White', CERNA: 'Black' }
+  } : {
+    zive: 'Živě', dohrane: 'Dohrané', nic: 'Teď se nic nehraje.', spatne: 'Adresa klubu v odkazu není správně.',
+    nacitam: 'Načítám…', chyba: 'Nepodařilo se načíst. Zkouším znovu…', pred: 'min', ted: 'teď',
+    barvy: { MODRA: 'Modří', CERVENA: 'Červení', ZELENA: 'Zelení', ZLUTA: 'Žlutí', BILA: 'Bílí', CERNA: 'Černí' }
+  };
+  // Stejné barvy jako v aplikaci (Motiv.kt, barvaTymu).
+  var BARVY = { MODRA: '#003D7C', CERVENA: '#E30613', ZELENA: '#1E7A3C', ZLUTA: '#E0B400', BILA: '#E9E9EE', CERNA: '#3A3A46' };
+
+  function el(tag, trida, text) {
+    var e = document.createElement(tag);
+    if (trida) e.className = trida;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function radek(z, i) {
+    var t = (z.tymy || [])[i] || {};
+    var r = el('div', 'radek');
+    var pr = el('span', 'proužek'); pr.style.background = BARVY[t.barva] || '#888';
+    r.appendChild(pr);
+    // Jména jen když je server pustil (souhlas hráče); jinak barva týmu.
+    var jmena = (t.hraci && t.hraci.length) ? t.hraci.join(' / ') : (T.barvy[t.barva] || '?');
+    r.appendChild(el('span', 'jmena', jmena));
+    if (!z.dohrano && z.podava === i) r.appendChild(el('span', 'micek'));
+    var c = el('span', 'cisla');
+    // Americano jen body (i po konci), bez falešného sloupce gemů „0".
+    // Po konci jinak sety a nedohraný set s gemem; volná hra na gemy
+    // (žádný set) svoje gemy. Jako web/zapas.html. (kontrola 14, 8. 12. 2026)
+    var americano = z.format === 'AMERICANO';
+    var sety = americano ? [] : (z.sety || []);
+    var g = z.gemy || [0, 0];
+    sety.forEach(function (s) {
+      c.appendChild(el('span', 'set' + (s[i] > s[1 - i] ? ' vyhral' : ''), String(s[i])));
+    });
+    if (americano) {
+      c.appendChild(el('span', 'body', String((z.body || ['', ''])[i])));
+    } else if (!z.dohrano) {
+      c.appendChild(el('span', '', String(g[i])));
+      c.appendChild(el('span', 'body', String((z.body || ['', ''])[i])));
+    } else if (g[0] + g[1] > 0 || !sety.length) {
+      c.appendChild(el('span', '', String(g[i])));
+    }
+    r.appendChild(c);
+    return r;
+  }
+
+  // Stejně jako televize: po hodině ticha zápas mezi běžící nepatří
+  // (a mezi dohrané taky ne — nikdo ho neukončil). (kontrola 10, 7. 12. 2026)
+  var TICHO_MS = 60 * 60 * 1000;
+  // Poznámka „nepodařilo se načíst", až dotaz nevyšel a poslední
+  // odpověď je starší než tohle (jako vysledky.html).
+  var VYPADEK_MS = 30000;
+  var MISTNI = jazyk === 'en' ? 'en-GB' : jazyk === 'cs' ? 'cs-CZ' : jazyk;
+  var posun = 0;           // čas serveru minus hodiny počítače
+  var zapasy = null;       // poslední odpověď
+  var posledniOdpoved = 0; // kdy přišla (hodiny počítače)
+  var pl = null;
+
+  function ted() { return Date.now() + posun; }
+  // Server posílá čas s mikrosekundami; starší prohlížeče je neumí přečíst.
+  function casZ(iso) { return Date.parse(String(iso || '').replace(/(\.\d{3})\d+/, '$1')); }
+  function predMin(min) { return en ? min + ' ' + T.pred : 'před ' + min + ' ' + T.pred; }
+
+  // Stáří proti času serveru, ne proti hodinám počítače. Do hodiny „před
+  // X min", dnes čas, starší datum a čas — ne „před 2700 min".
+  function kdy(z) {
+    var t = casZ(z.upraven);
+    var min = Math.round((ted() - t) / 60000);
+    if (min < 1) return T.ted;
+    if (min < 60) return predMin(min);
+    var pulnoc = new Date(ted());
+    pulnoc.setHours(0, 0, 0, 0);
+    return new Date(t).toLocaleString(MISTNI, t < pulnoc.getTime()
+      ? { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }
+      : { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function karta(z) {
+    var k = el('div', 'zapas');
+    k.appendChild(radek(z, 0));
+    k.appendChild(radek(z, 1));
+    var pata = el('div', 'pata');
+    if (!z.dohrano) pata.appendChild(el('span', 'ziveTecka'));
+    pata.appendChild(document.createTextNode(kdy(z)));
+    k.appendChild(pata);
+    return k;
+  }
+
+  function zive() {
+    var t = ted();
+    return (zapasy || []).filter(function (z) { return !z.dohrano && t - casZ(z.upraven) < TICHO_MS; });
+  }
+
+  function vykresli() {
+    var o = document.getElementById('obsah');
+    var bez = !!(pl && pl.chyb) && Date.now() - posledniOdpoved > VYPADEK_MS;
+    // Čas poslední odpovědi, a když spojení vázne, i poznámka.
+    document.getElementById('obnoveno').textContent = !posledniOdpoved ? ''
+      : new Date(posledniOdpoved + posun).toLocaleTimeString(MISTNI, { hour: '2-digit', minute: '2-digit' }) + (bez ? ' · ' + T.chyba : '');
+    if (!zapasy) {
+      if (pl && pl.chyb) { o.textContent = ''; o.appendChild(el('p', 'prazdno', T.chyba)); }
+      return;
+    }
+    o.textContent = '';
+    var bezi = zive();
+    var dohrane = zapasy.filter(function (z) { return z.dohrano; });
+    if (!bezi.length && !dohrane.length) { o.appendChild(el('p', 'prazdno', T.nic)); return; }
+    if (bezi.length) { o.appendChild(el('h2', '', T.zive)); bezi.forEach(function (z) { o.appendChild(karta(z)); }); }
+    if (dohrane.length) { o.appendChild(el('h2', '', T.dohrane)); dohrane.forEach(function (z) { o.appendChild(karta(z)); }); }
+  }
+
+  // Kdy se znovu zeptat serveru (kontrola 10, 7. 12. 2026). Když se živě
+  // hraje, po 10 s, jinak po klidMs. Když stránka není vidět, neptá se
+  // vůbec. Po chybě čeká déle (20, 40, 60 s). Vše ±20 %, ať se okénka
+  // neptají ve stejnou vteřinu. nacti(hotovo) zavolá hotovo(true, zivy)
+  // nebo hotovo(false); bez odpovědi do 20 s se to počítá jako chyba.
+  function planovac(nacti, klidMs) {
+    var pl = { chyb: 0, zivy: false, konec: false, skryto: false };
+    var casovac = null, leti = false, cislo = 0;
+    function stoji() { return pl.konec || pl.skryto || !!document.hidden; }
+    function naplanuj() {
+      clearTimeout(casovac);
+      if (stoji()) return;
+      var ms = pl.chyb ? Math.min(60000, 10000 * Math.pow(2, pl.chyb)) : (pl.zivy ? 10000 : klidMs);
+      casovac = setTimeout(pl.ted, ms * (0.8 + Math.random() * 0.4));
+    }
+    pl.ted = function () {
+      clearTimeout(casovac);
+      if (leti || stoji()) return;
+      leti = true;
+      var muj = ++cislo;
+      var pojistka = setTimeout(function () { hotovo(false); }, 20000);
+      function hotovo(ok, zivy) {
+        if (muj !== cislo || !leti) return;
+        leti = false;
+        clearTimeout(pojistka);
+        if (ok) { pl.chyb = 0; pl.zivy = !!zivy; } else { pl.chyb++; }
+        naplanuj();
+      }
+      nacti(hotovo);
+    };
+    pl.vidim = function (ano) { pl.skryto = !ano; if (ano) pl.ted(); else clearTimeout(casovac); };
+    document.addEventListener('visibilitychange', function () { if (document.hidden) clearTimeout(casovac); else pl.ted(); });
+    return pl;
+  }
+
+  function nacti(hotovo) {
+    fetch(FUNKCE + '?klub=' + encodeURIComponent(klub))
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) {
+        zapasy = d.zapasy || [];
+        // Starší serverová funkce `ted` neposílá — pak hodiny počítače.
+        var server = casZ(d.ted);
+        posun = isNaN(server) ? 0 : server - Date.now();
+        posledniOdpoved = Date.now();
+        hotovo(true, zive().length > 0);
+        vykresli();
+      })
+      .catch(function () { hotovo(false); vykresli(); });
+  }
+
+  function spust() {
+    if (!/^[a-z0-9_]{2,40}$/.test(klub)) {
+      document.getElementById('nacitam').textContent = T.spatne;
+    } else {
+      document.getElementById('nacitam').textContent = T.nacitam;
+      // Živé skóre po 10 s, jinak po minutě; server odpověď krátce drží (5 s).
+      pl = planovac(nacti, 60000);
+      pl.ted();
+      // Okénko posunuté mimo obrazovku na webu klubu se neptá.
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (e) { pl.vidim(e[e.length - 1].isIntersecting); }).observe(document.body);
+      }
+      // „před X min" a poznámka o spojení i bez nové odpovědi.
+      setInterval(vykresli, 15000);
+    }
+  }
+  if (jazyk !== 'cs' && jazyk !== 'en') {
+    import('./app/jazyky.js').then(function (J) {
+      document.documentElement.dir = jazyk === 'ar' ? 'rtl' : 'ltr';
+      return J.nactiSlovnik(jazyk, 'app/').then(function (sl) {
+        T = J.preloz(T, sl);
+        // „před 5 min" umí prohlížeč říct v každém jazyce sám (jako zapas.html).
+        try {
+          var rtf = new Intl.RelativeTimeFormat(jazyk, { numeric: 'auto' });
+          predMin = function (n) { return rtf.format(-n, 'minute'); };
+        } catch (e) { /* starý prohlížeč: anglicky */ }
+      });
+    }).catch(function () { /* anglicky */ }).then(spust);
+  } else {
+    spust();
+  }
+</script>
+</body>
+</html>

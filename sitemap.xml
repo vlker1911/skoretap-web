@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Veřejné stránky skoretap.com. Stránky s noindex (účet, turnaje,
+     federace, televize, zápas) sem nepatří. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://skoretap.com/</loc></url>
+  <url><loc>https://skoretap.com/app/</loc></url>
+  <url><loc>https://skoretap.com/stahnout.html</loc></url>
+  <url><loc>https://skoretap.com/cenik.html</loc></url>
+  <url><loc>https://skoretap.com/faq.html</loc></url>
+  <url><loc>https://skoretap.com/soukromi.html</loc></url>
+  <url><loc>https://skoretap.com/smazani-uctu.html</loc></url>
+</urlset>

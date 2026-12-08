@@ -1,0 +1,1717 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<script>
+  // Proti vložení do cizí stránky (clickjacking): v cizím rámu se obsah
+  // neukáže, jen odkaz na otevření samostatně. Vkládat se smí jen okénko,
+  // obraz a výsledky. (kontrola 10, 7. 12. 2026)
+  (function () {
+    var cizi = true;
+    try { cizi = window.top !== window.self; } catch (e) { /* cizí rám */ }
+    if (!cizi) return;
+    var st = document.createElement('style');
+    st.textContent = 'body > *:not(#samostatne) { display: none !important; }';
+    document.head.appendChild(st);
+    document.addEventListener('DOMContentLoaded', function () {
+      var p = document.createElement('p');
+      p.id = 'samostatne';
+      p.style.cssText = 'margin:32px 16px;font:16px system-ui,sans-serif';
+      var a = document.createElement('a');
+      a.href = location.href; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = location.host + location.pathname;
+      p.appendChild(a);
+      document.body.appendChild(p);
+    });
+  })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14141A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Skoretap">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="ikona-180.png">
+<link rel="icon" href="ikona-192.png">
+<title>Skoretap</title>
+<!--
+  Skoretap na webu — pro iPhone a pro každého bez aplikace (rozhodnuti/050).
+  Počítá TÝŽ engine jako aplikace pro Android (jadro/skoretap-jadro.mjs,
+  přeložený z core-score a core-command). Tahle stránka jen kreslí a ťuká.
+  Zápasy leží jen v tomhle telefonu (localStorage), bez účtu a bez sítě.
+  Hodinky, přenos na YouTube a běh se zhasnutým displejem web neumí.
+-->
+<style>
+  :root { --pozadi: #14141A; --karta: rgba(255,255,255,.07); --text: #FFFFFF; --tlumeny: rgba(255,255,255,.62); --micek: #C8F000; --cara: rgba(255,255,255,.12); --cervena: #FF3B2F; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; } /* atribut hidden platí i u tříd s display (kontrola 10, 7. 12. 2026) */
+  html, body { margin: 0; height: 100%; background: var(--pozadi); color: var(--text); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overscroll-behavior: none; }
+  button { font: inherit; color: inherit; }
+  /* Na šířku je výřez displeje vlevo nebo vpravo — okraje podle něj.
+     (kontrola 2, 5. 12. 2026) */
+  .obrazovka { display: none; min-height: 100%; padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+  .obrazovka.videt { display: block; }
+  .znacka { color: var(--micek); font-weight: 800; letter-spacing: .08em; font-size: 14px; }
+  h1 { font-size: clamp(22px, 9vw, 30px); margin: 18px 0 14px; }
+  h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--tlumeny); margin: 22px 0 8px; }
+  .hlavni { display: block; width: 100%; border: 0; border-radius: 16px; padding: 16px; background: var(--micek); color: #14141A; font-weight: 800; font-size: 19px; cursor: pointer; }
+  .tlacitko { border: 1px solid var(--cara); background: transparent; border-radius: 12px; padding: 10px 14px; cursor: pointer; }
+  .odkaz { border: 0; background: none; color: var(--micek); padding: 8px 0; cursor: pointer; font-weight: 600; }
+  .volby { display: flex; flex-wrap: wrap; gap: 8px; }
+  .volby button { border: 1px solid var(--cara); background: transparent; border-radius: 999px; padding: 9px 14px; font-weight: 700; font-size: 15px; cursor: pointer; }
+  .volby button[aria-pressed="true"] { background: var(--micek); color: #14141A; border-color: var(--micek); }
+  .karta { background: var(--karta); border-radius: 16px; padding: 12px; margin-bottom: 10px; border-left: 8px solid transparent; }
+  .karta input { width: 100%; background: rgba(0,0,0,.25); border: 1px solid var(--cara); border-radius: 10px; color: var(--text); font: inherit; font-size: 17px; padding: 10px 12px; margin-top: 8px; }
+  .barvy { display: flex; flex-wrap: wrap; gap: 8px; }
+  /* 44 px: na 34 px se prstem u kurtu špatně trefuje (kontrola 13, 8. 12. 2026) */
+  .barvy button { width: 44px; height: 44px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
+  .barvy button[aria-pressed="true"] { border-color: var(--text); box-shadow: 0 0 0 2px var(--pozadi) inset; }
+  .poznamka { color: var(--tlumeny); font-size: 13px; margin: 8px 0 0; }
+  .radekZapasu { display: flex; align-items: center; gap: 10px; background: var(--karta); border-radius: 14px; padding: 12px; margin-bottom: 8px; cursor: pointer; }
+  .radekZapasu .co { flex: 1; min-width: 0; }
+  .radekZapasu .kdo { font-weight: 700; overflow-wrap: anywhere; }
+  .radekZapasu .kdy { color: var(--tlumeny); font-size: 13px; }
+  .radekZapasu .smaz { border: 0; background: none; color: var(--tlumeny); font-size: 22px; padding: 4px 8px; cursor: pointer; }
+
+  /* Zápas: dvě půlky přes celou obrazovku, ťuk = bod. */
+  #zapas { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); height: 100%; position: relative; }
+  /* Kdo podává — karta uprostřed, neblokuje: půlky kolem jdou ťuknout dál. */
+  .volbaPodani { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: calc(100% - 64px); max-width: 340px; background: #22222A; border-radius: 18px; padding: 14px; z-index: 5; box-shadow: 0 8px 32px rgba(0,0,0,.5); }
+  .volbaPodani h3 { margin: 0 0 10px; font-size: 18px; }
+  .volbaPodani button { display: block; width: 100%; text-align: left; border: 1px solid var(--cara); border-left: 8px solid transparent; background: transparent; border-radius: 12px; padding: 11px 12px; margin-top: 8px; font-weight: 700; cursor: pointer; overflow-wrap: anywhere; }
+  .lista .sety.cas { color: var(--text); font-weight: 800; font-size: 18px; }
+  .lista .sety.dochazi { color: var(--micek); }
+  input.cas { background: rgba(0,0,0,.25); border: 1px solid var(--cara); border-radius: 10px; color: var(--text); font: inherit; font-size: 17px; padding: 9px 12px; margin-top: 10px; color-scheme: dark; }
+  .zverejneni { background: var(--karta); border-radius: 16px; padding: 12px 14px; margin: 14px 0; }
+  .zverejneni .adresa { font-weight: 700; overflow-wrap: anywhere; margin: 4px 0 8px; }
+  .zverejneni .volby button { font-size: 14px; }
+  #zapas.videt { display: flex; flex-direction: column; height: 100dvh; }
+  /* min-height 0: půlky se smí zmenšit, ať lišta s Menu a Zpět zůstane
+     vždycky na displeji — i na malém telefonu s větším písmem. */
+  .kurt { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  @media (orientation: landscape) { .kurt { flex-direction: row; } }
+  .pulka { flex: 1; min-height: 0; overflow: hidden; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 10px; cursor: pointer; position: relative; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  .pulka .nazev { font-size: 18px; font-weight: 700; text-align: center; overflow-wrap: anywhere; max-width: 90%; }
+  .pulka .podava { font-size: 14px; opacity: .85; min-height: 20px; }
+  .pulka .micek { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--micek); margin-right: 6px; vertical-align: -1px; box-shadow: 0 0 0 2px rgba(0,0,0,.25); }
+  .pulka .body { font-size: clamp(40px, min(22vmin, 13vh), 160px); font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+  .pulka .gemy { font-size: 18px; font-weight: 700; opacity: .9; font-variant-numeric: tabular-nums; }
+  .rozhodci { display: none; gap: 8px; padding: 8px 12px 0; background: var(--pozadi); }
+  .rozhodci.videt { display: flex; flex-wrap: wrap; }
+  /* Slovo se nikdy nezlomí uprostřed („DVOJCHYB/A" na 320 px, 17. 11.
+     2026). Když se tři tlačítka nevejdou (dlouhé jazyky, větší písmo),
+     přejde poslední na další řádek. */
+  .rozhodci button { flex: 1 1 auto; min-height: 48px; white-space: nowrap; border: 1px solid var(--cara); background: transparent; border-radius: 12px; padding: 10px 10px; font-weight: 800; font-size: 13px; letter-spacing: .02em; cursor: pointer; }
+  .rozhodci button[aria-pressed="true"] { background: var(--micek); color: #14141A; border-color: var(--micek); }
+  .lista { display: flex; align-items: center; gap: 8px; padding: 8px 12px max(8px, env(safe-area-inset-bottom)); background: var(--pozadi); }
+  .konecTlacitka { display: flex; gap: 10px; margin-top: 22px; }
+  .konecTlacitka .hlavni { flex: 1; }
+  .konecTlacitka .tlacitko { font-weight: 700; }
+  .lista .sety { flex: 1; text-align: center; color: var(--tlumeny); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .lista button { min-height: 48px; border: 1px solid var(--cara); background: transparent; border-radius: 12px; padding: 10px 14px; font-weight: 700; cursor: pointer; }
+  .lista button:disabled { opacity: .35; }
+
+  .prekryv { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; padding: 20px; z-index: 10; }
+  .prekryv.videt { display: flex; }
+  .jenCtecka { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .dialog { background: #22222A; border-radius: 18px; padding: 18px; width: 100%; max-width: 380px; }
+  .dialog h3 { margin: 0 0 10px; font-size: 19px; }
+  .dialog .poznamka { white-space: pre-line; overflow-wrap: anywhere; }
+  .dialog .tlacitka { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+
+  .vysledek { background: var(--karta); border-radius: 16px; padding: 6px 14px; }
+  .vysledek .r { display: flex; align-items: center; gap: 10px; padding: 10px 0; }
+  .vysledek .r + .r { border-top: 1px solid var(--cara); }
+  .vysledek .p { width: 6px; align-self: stretch; border-radius: 3px; }
+  .vysledek .j { flex: 1; font-weight: 700; overflow-wrap: anywhere; }
+  .vysledek .c { display: flex; gap: 8px; font-size: 20px; font-weight: 700; color: var(--tlumeny); font-variant-numeric: tabular-nums; }
+  .vysledek .c .v { color: var(--text); }
+  .gem { background: var(--karta); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; border-left: 5px solid transparent; }
+  .gem .n { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--tlumeny); }
+  .gem .v { font-weight: 800; color: var(--text); white-space: nowrap; }
+  .gem .v.brejk { color: var(--cervena); }
+  .gem .b { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .pilulka { font-size: 10px; font-weight: 800; background: var(--cara); border-radius: 4px; padding: 1px 4px; margin-left: 3px; vertical-align: 1px; }
+  .hlavicka { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .logo { display: flex; align-items: center; gap: 8px; }
+  .logo img { width: 28px; height: 28px; border-radius: 8px; }
+  .jazyk { border: 0; background: var(--karta); border-radius: 999px; padding: 9px 16px; color: var(--micek); font-weight: 800; cursor: pointer; }
+  .dlazdice2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .dlazdice { display: flex; flex-direction: column; gap: 6px; min-height: 96px; background: var(--karta); border-radius: 18px; padding: 14px 16px; color: var(--text); text-decoration: none; }
+  .dlazdice .nazev { display: flex; align-items: center; gap: 8px; font-weight: 900; font-size: 17px; }
+  .dlazdice .nazev > span:not(.sipka):not(.tecka) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .dlazdice .sipka { color: var(--micek); font-size: 22px; font-weight: 700; line-height: 1; }
+  .dlazdice .popis { color: var(--tlumeny); font-size: 13px; line-height: 17px; }
+  .dlazdice .tecka { width: 10px; height: 10px; border-radius: 50%; background: rgba(255,255,255,.3); flex: none; }
+  .dlazdice .tecka.ano { background: var(--micek); }
+  #domu { max-width: 720px; margin: 0 auto; }
+  .navod { background: var(--karta); border-radius: 14px; padding: 12px 14px; color: var(--tlumeny); font-size: 14px; margin-top: 22px; }
+  .navod strong { color: var(--text); }
+  /* Naplánovaný zápas (rozhodnuti/054). */
+  .kartaPlanu { background: var(--karta); border-radius: 18px; padding: 12px 16px; margin-bottom: 10px; border: 1.5px solid transparent; }
+  .kartaPlanu.zvyraznena { border-color: rgba(200,240,0,.7); }
+  .kdyPlanu { display: flex; justify-content: space-between; gap: 10px; font-weight: 900; font-size: 16px; }
+  .kdyPlanu .stitek { color: var(--micek); font-size: 13px; font-weight: 800; }
+  .kdePlanu { color: var(--tlumeny); font-size: 14px; margin-top: 2px; }
+  .kdoPlanu { margin-top: 4px; font-size: 15px; overflow-wrap: anywhere; }
+  .tlacitkaPlanu { display: flex; gap: 14px; align-items: center; margin-top: 10px; }
+  .malaHlavni { border: 0; border-radius: 999px; padding: 10px 20px; background: var(--micek); color: #14141A; font-weight: 800; font-size: 15px; cursor: pointer; margin-top: 10px; }
+  .tlacitkaPlanu .malaHlavni { margin-top: 0; }
+  .vedlejsi { display: block; width: 100%; border: 1px solid var(--cara); border-radius: 16px; padding: 13px; background: transparent; color: var(--micek); font-weight: 800; font-size: 16px; cursor: pointer; margin: 4px 0 8px; }
+  .chybaPlanu { color: var(--cervena); font-size: 14px; }
+  .poleKodu { width: 100%; background: rgba(0,0,0,.25); border: 1px solid var(--cara); border-radius: 10px; color: var(--text); font: inherit; font-size: 18px; padding: 10px 12px; margin: 8px 0; text-transform: uppercase; }
+  .nahledPlanu { margin: 6px 0 12px; }
+  .tabulePlanu { margin-top: 18px; }
+  .radekTabule { display: flex; align-items: center; gap: 10px; background: var(--karta); border-radius: 16px; padding: 12px 10px; margin-bottom: 10px; }
+  .radekTabule.hlavicka { background: none; padding: 0 10px; margin-bottom: 4px; color: var(--tlumeny); font-size: 11px; }
+  .radekTabule .pruh { width: 8px; align-self: stretch; min-height: 44px; border-radius: 4px; flex: none; }
+  .radekTabule .jmena { flex: 1; min-width: 0; font-weight: 800; overflow-wrap: anywhere; }
+  .radekTabule .podava { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+  .radekTabule .podava.ano { background: var(--micek); }
+  .radekTabule .cislo { width: 48px; text-align: center; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; flex: none; }
+  .radekTabule.hlavicka .cislo { font-size: 11px; font-weight: 600; }
+  /* Úzké displeje — na konci, ať přebijí pravidla výš. */
+  /* Nízký displej (malý telefon, větší písmo): půlky zápasu se stáhnou,
+     jméno na jeden řádek — celé jména ukáže volba podání a výsledek. */
+  @media (max-height: 520px) and (orientation: portrait) {
+    .pulka { gap: 2px; padding: 4px 8px; }
+    .pulka .nazev { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 95%; }
+    .pulka .podava { font-size: 12px; min-height: 16px; }
+    .pulka .gemy { font-size: 14px; }
+  }
+  /* Na nejmenším iPhonu (a s větším písmem) se „skoretap.com" a „Preguntas
+     frecuentes" do půlky nevejdou a lámaly se uprostřed slova. */
+  @media (max-width: 359px) { .dlazdice2 { grid-template-columns: 1fr; } .dlazdice { min-height: 0; } }
+  /* Úzký displej: nejmenší iPhone s větším písmem v Safari (150 % = 214 px).
+     Ověřuje nastroje/kontrola-sirky.js ve všech 26 jazycích. */
+  @media (max-width: 300px) {
+    .obrazovka { padding-left: max(12px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); }
+    .radekTabule .cislo { width: 34px; font-size: 20px; }
+    .dlazdice { padding: 12px; }
+    .dlazdice .nazev { font-size: 15px; }
+    .prekryv { padding: 10px; }
+    .dialog { padding: 14px; }
+    .dialog .hlavni { font-size: 17px; padding: 13px 10px; }
+    .volbaPodani { width: calc(100% - 24px); }
+    .lista { padding-left: 8px; padding-right: 8px; gap: 6px; }
+    .lista button { padding: 10px 10px; }
+    .rozhodci { padding: 8px 8px 0; gap: 6px; }
+    .rozhodci button { font-size: 12px; padding: 10px 6px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Domů: nový zápas a zápasy v tomhle telefonu. -->
+<!-- Od 12. 11. 2026 stejně jako úvod aplikace (ObrazovkaDomu.kt): pozdrav,
+     Nový zápas, zápasy v telefonu a dlaždice. Jen to, co web umí. -->
+<section class="obrazovka" id="domu">
+  <div class="hlavicka">
+    <div class="logo"><img src="ikona-192.png" alt=""><span class="znacka">SKORETAP</span></div>
+    <span class="jazyk" id="jazyk"></span>
+  </div>
+  <h1 id="pozdrav"></h1>
+  <button class="hlavni" id="novy" data-t="novyZapas"></button>
+  <!-- Co tě čeká: naplánované zápasy a pozvánky (rozhodnuti/054). -->
+  <div id="coTeCeka"></div>
+  <div id="seznam"></div>
+  <h2 data-t="sekceUcet"></h2>
+  <a class="dlazdice siroka" href="../ucet.html">
+    <span class="nazev"><span class="tecka" id="teckaUctu"></span><span data-t="mujUcet"></span><span class="sipka">›</span></span>
+    <span class="popis" id="popisUctu"></span>
+  </a>
+  <div class="dlazdice2">
+    <a class="dlazdice" id="dlOtazky" href="../faq.html">
+      <span class="nazev"><span data-t="otazky"></span><span class="sipka">›</span></span>
+      <span class="popis" data-t="otazkyPopis"></span>
+    </a>
+    <a class="dlazdice" href="../">
+      <span class="nazev"><span>skoretap.com</span><span class="sipka">›</span></span>
+      <span class="popis" data-t="webPopis"></span>
+    </a>
+  </div>
+  <div class="navod" id="navod"></div>
+</section>
+
+<!-- Povinné přihlášení (rozhodnuti/053, na webu od 20. 11. 2026). -->
+<section class="obrazovka" id="prihlaseni">
+  <div class="logo"><img src="ikona-192.png" alt=""><span class="znacka">SKORETAP</span></div>
+  <h1 data-t="prihlaseniNadpis" style="margin-top:28px"></h1>
+  <p data-t="prihlaseniUvod" style="font-size:17px"></p>
+  <p class="poznamka" data-t="prihlaseniJednou" style="font-size:15px"></p>
+  <!-- Safari maže data webu po 7 dnech bez návštěvy; ikona na ploše ne. (kontrola 5, 6. 12. 2026) -->
+  <p class="poznamka" data-t="naPlochuPrihlaseni" style="font-size:14px"></p>
+  <p style="margin-top:22px"><button class="hlavni" id="prihlasit" data-t="zvPrihlasit"></button></p>
+  <p><a class="odkaz" id="odkazZasady" href="../soukromi.html" data-t="zasadySoukromi"></a></p>
+</section>
+
+<!-- Příprava zápasu. -->
+<section class="obrazovka" id="priprava">
+  <button class="odkaz" data-zpet data-t="zpet"></button>
+  <h1 data-t="novyZapas"></h1>
+  <h2 data-t="coSeHraje"></h2>
+  <div class="volby" id="volbaFormat"></div>
+  <h2 data-t="tymy"></h2>
+  <div id="tymy"></div>
+  <!-- „Tohle jsem já" a rozhodčí jako v aplikaci (ObrazovkaPripravy). -->
+  <h2 data-t="kdoJsiTy"></h2>
+  <div class="volby" id="volbaJa"></div>
+  <div id="pravidla"></div>
+  <h2 data-t="rozhodci"></h2>
+  <div class="volby" id="volbaRozhodci"></div>
+  <!-- Kdo podává se volí až v zápase, jako v aplikaci (podaniVolitZaBehu). -->
+  <p class="poznamka" data-t="podaniVZapase"></p>
+  <h2 data-t="hlas"></h2>
+  <div class="volby" id="volbaHlas"></div>
+  <p class="poznamka" data-t="hlasPopis"></p>
+  <p style="margin-top:22px"><button class="hlavni" id="zacit" data-t="zacit"></button></p>
+</section>
+
+<!-- Zápas. -->
+<section class="obrazovka" id="zapas">
+  <div class="kurt" id="kurt"></div>
+  <!-- VoiceOver: skóre po každém bodu (kontrola 9). -->
+  <div id="ctecka" class="jenCtecka" aria-live="polite"></div>
+  <!-- Modul pro rozhodčího (rozhodnuti/025): eso, dvojchyba, druhé podání. -->
+  <div class="rozhodci" id="rozhodci">
+    <button id="eso" data-t="eso"></button>
+    <button id="dvojchyba" data-t="dvojchyba"></button>
+    <button id="druhe" data-t="druhePodani" aria-pressed="false"></button>
+  </div>
+  <div class="lista">
+    <button id="menu" data-t="menu"></button>
+    <span class="sety" id="sety"></span>
+    <button id="zpetBod" data-t="zpetBod"></button>
+  </div>
+</section>
+
+<!-- Živé skóre naplánovaného zápasu — zapisuje telefon zapisovatele. (054) -->
+<section class="obrazovka" id="sledovani">
+  <button class="odkaz" data-zpet data-t="zpet"></button>
+  <div id="sledovaniObsah"></div>
+</section>
+
+<!-- Po zápase. -->
+<section class="obrazovka" id="konec">
+  <div class="znacka">SKORETAP</div>
+  <h1 id="konecNadpis"></h1>
+  <!-- Zveřejnění na skoretap.com (rozhodnuti/049), výchozí stav nesdílet. -->
+  <div id="konecWeb"></div>
+  <!-- Průběh, Statistiky, Hráči a Fotostudio jako v aplikaci (detail.js). -->
+  <div id="konecDetail"></div>
+  <!-- Zpět vrátí poslední bod, jako v aplikaci — omylem ukončený zápas
+       se dá opravit. (kontrola 2, 5. 12. 2026) -->
+  <div class="konecTlacitka"><button class="tlacitko" id="konecZpet" data-t="zpetBod"></button><button class="hlavni" data-domu data-t="hotovo"></button></div>
+</section>
+
+<div class="prekryv" id="prekryv"><div class="dialog" id="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogNadpis"></div></div>
+
+<script type="module">
+  import { Jadro } from './jadro/skoretap-jadro.mjs';
+  import { vykresliDetail } from './detail.js';
+  import { zvolenyJazyk, nactiSlovnik, preloz, vyberJazyka, mistni } from './jazyky.js';
+  import { relace, rpc, prihlaseniZtraceno, vlastnik, KLIC_RELACE, KLIC_VLASTNIK } from './ucet.js';
+  import { kresliCoTeCeka, oknoPripojeni, sleduj, kodZ } from './plan.js';
+  import * as Fed from './federace.js';
+  import { pojistkaTukani } from './pojistky.js';
+  import { orezZapasy, odmitnutoServerem, stavZverejneni, dalsiPoradi, znackaHlasu, vyberHlas, zaznamProServer, casyZeZaznamu, skorePrazdne, duvodPrevzeti, odkladac } from './logika.js';
+  var J = Jadro.getInstance();
+  var pojistka = pojistkaTukani();
+
+  // Jazyk jako na skoretap.com: 26 jazyků (jazyky.js). Čeština je tady
+  // přímo, ostatní jsou angličtina přeložená slovníkem z texty/.
+  var jaz = zvolenyJazyk();
+  var en = jaz !== 'cs';
+  document.documentElement.lang = jaz;
+  document.documentElement.dir = jaz === 'ar' ? 'rtl' : 'ltr';
+  var slovnik = await nactiSlovnik(jaz, '');
+  var T = en ? {
+    nadpisDomu: 'Padel score', novyZapas: 'New match', zpet: 'Back', coSeHraje: 'What are you playing', tymy: 'Teams',
+    kdoPodava: 'Who serves first', hlas: 'Read the score aloud', hlasPopis: 'The phone reads the score after every point. Keep the screen on.',
+    zacit: 'Start match', menu: 'Menu', zpetBod: 'Undo', poGemech: 'Game by game', hotovo: 'Done',
+    zapas: 'Match', americano: 'Americano', volne: 'Free play', shoda: 'Deuce', starPoint: 'Star point', vyhoda: 'Advantage', golden: 'Golden point',
+    sety: 'Sets to win', doBodu: 'Points', volneJak: 'Count', jenGemy: 'Games only', seSety: 'Sets',
+    hrac: 'Player', tymA: 'Team 1', tymB: 'Team 2', zapnuto: 'On', vypnuto: 'Off',
+    rozehrane: 'In progress', dohrane: 'Finished', pokracovat: 'Continue', smazat: 'Delete this match?', smazatAno: 'Delete', zrusit: 'Cancel',
+    ukoncit: 'End match', ukoncitOtazka: 'End the match now?', ukoncitPopis: 'The score stays as it is.', domuZapas: 'Back to home', zavrit: 'Close',
+    tieBreakOtazka: '6:6 — tie-break or two clear games?', tieBreak: 'Tie-break', oDva: 'Two clear games',
+    kdoZacina: 'Who serves?', vyhrali: 'won', remiza: 'Draw', nedohrano: 'Not finished', gem: 'game', podaval: 'served', brejk: 'BREAK', gemV: 'GAME', celkem: 'total', minut: 'min',
+    zbyva: 'left',
+    podaniVZapase: 'You choose at the start of the match — and each team when it first serves in a set.',
+    naCas: 'Timed round', bezCasu: 'No time limit',
+    naCasPopis: 'Rounds follow the organiser\'s schedule: the first starts at the set time, each next one after the break — on all courts at once. If time runs out mid-game, the game is played out when it can still change the result. A tie is decided by one point.',
+    prvniKolo: 'First round starts', zacatekTed: 'Now', zacatekVCas: 'At a set time', prestavka: 'Break for changeover', zacatekZa: 'STARTS IN',
+    zvZverejnit: 'Publish on skoretap.com', zvOdkaz: 'Match link',
+    prihlaseniNadpis: 'Sign in', prihlaseniUvod: 'Skoretap needs an account. Your matches are backed up, you can see them on skoretap.com and you lose nothing when you change phones.',
+    prihlaseniJednou: 'You only sign in once. After that Skoretap keeps score even without signal.', naPlochuPrihlaseni: 'Add Skoretap to your home screen: in an open Safari tab, the sign-in may disappear after 7 days without a visit.', zasadySoukromi: 'Privacy policy',
+    zvUcet: 'Publishing needs a Skoretap account', zvUcetPopis: 'Sign in with Google and you will come back to this match. It stays saved on this phone.', zvPrihlasit: 'Sign in',
+    zvOtazka: 'Publish this match?', zvPopis: 'Anyone with the link sees the score and how the match went. The score is sent after every point. Without names, the page shows only team colours.',
+    zvBezJmen: 'Publish without names', zvSeJmeny: 'With names — all players agree',
+    zvJenMoje: 'Publish with my name only', zvJenMojePopis: 'The other players appear only as Player and a number.',
+    kdoJsiTy: 'Which player are you?', nikdoZNich: 'None of them', rozhodci: 'Referee', rozhodciS: 'With referee', rozhodciBez: 'No referee',
+    eso: 'ACE', dvojchyba: 'DOUBLE FAULT', druhePodani: '2ND SERVE',
+    zvKopirovat: 'Copy link', zvZkopirovano: 'Link copied', zvPoslat: 'Share', zvStahnout: 'Remove from the web',
+    zvOdesilam: 'Sending…', zvOdeslano: 'Sent at {cas}', zvCeka: 'Waiting for signal — the score will be sent once the phone is online.', zvChyba: 'The server did not accept the match.',
+    zvServer: 'The server is not accepting right now — trying again by itself.', zvZnovu: 'Try again', zvNezkopirovano: 'The link could not be copied. Copy it by hand.',
+    ahoj: 'Hi, {jmeno}', vitej: 'Welcome to Skoretap', nic: 'No matches yet. Set up a new one in a few taps.',
+    sekceUcet: 'Account and more', mujUcet: 'My account', ucetAno: 'Signed in — matches, stats and photo studio', ucetNe: 'Sign in to see matches from the Android app', prihlasZnovu: 'Your sign-in has expired. You can keep scoring; publishing will wait. Tap to sign in again.',
+    otazky: 'FAQ', otazkyPopis: 'Help and tips', webPopis: 'How it works, for clubs',
+    navod: '<strong>Put Skoretap on your home screen:</strong> in Safari tap Share, then Add to Home Screen. It then opens like an app and works without signal. Watch, YouTube streaming and the locked screen only work in the Android app.',
+    plCoTeCeka: 'Coming up', plHrajeSe: 'In play', plPozvanka: 'Invitation', plPrijmout: 'Accept', plOdmitnout: 'Decline',
+    plSledovat: 'Watch live', plPripojit: 'Join with a code', plKodZapasu: 'Match code (8 characters)', plPripojitSe: 'Join',
+    plOdkazNeplati: 'The code is not valid, the match is full or has already started.', plChyba: 'That did not work. Check your internet connection.',
+    plCekaNaStart: 'Waiting for the scorer to start the match.', plDohrany: 'The match is over.', plZruseny: 'The match is cancelled.', plNeniKDispozici: 'The match is no longer available.',
+    plBezSignalu: 'No signal, the score will refresh by itself.',
+    plNacistNejde: 'Scheduled matches could not be loaded. No signal? They will load again when you come back to this screen.', plSety: 'Sets', plGemy: 'games', plBody: 'points',
+    plKurt: 'court {c}', plSpustiZapisovatel: '{kdo} keeps score. Once the match starts, you will see it here live.',
+    fedNadpis: 'Tournament match', fedKurt: 'Court {k}', fedPrevzit: 'Keep score of this match', fedNeplati: 'The code is not valid or the match is already over.',
+    fedVolno: 'No match on court {k} right now.', fedObsazeno: 'Another phone is already keeping score of this match.', fedNejde: 'This match can only be scored in the Android app.', fedUPoradatele: 'The end of the match was sent. The result is with the organiser.',
+    fedPotvrzeniNadpis: 'Result for the organiser', fedPotvrzeniText: 'Show the result to your opponents. They check it and confirm.', fedPotvrzuje: 'Opponents confirm',
+    fedNesouhlasi: 'Opponents disagree', fedOdeslat: 'Send the result', fedOpravit: 'Back — correct the score', fedOdeslano: 'Result sent to the organiser.',
+    fedCeka: 'The result is waiting for signal and will be sent by itself.', fedSpor: 'The organiser will see that the opponents disagree and will decide.',
+    fedOdebrano: 'This match can no longer be scored here: another phone took it over or the organiser cancelled it.',
+    fedDuvod: 'Why does the match end?', fedSkrec: '{t} retired', fedNenastoupil: '{t} did not show up', fedJine: 'Other reason',
+    fedOdeslatBez: 'Send without confirmation', fedVratit: 'Return match to organiser',
+    fedVratitNejde: 'The match can no longer be returned: the first point was played or the director released it.',
+    fedSkoncil: 'This match has already finished.',
+    fedVypnuta: 'The organiser has stopped scoring through Skoretap. This match cannot be scored here.',
+    fedBezPrubehu: 'The match is already running, but this phone cannot load how it went. Starting from 0:0 would overwrite the score with the organiser — the tournament director will enter the result.',
+    fedDalsi: 'Another phone is scoring this match. The next match on this court is up.', fedDalsiTlacitko: 'Next match',
+    ulozisteNadpis: 'The match is not being saved', ulozisteChyba: 'This phone has no room left for Skoretap. The score is still counted, but if the page closes, the latest points will be lost. Delete old matches on the home screen.',
+    ulozisteLoga: 'Logos in the Photo studio take up room too — you can remove them there.',
+    bezSiteStranka: 'No signal – this page will open once you are online.',
+    zamekNadpis: 'The screen may turn off', zamekRada: 'In Settings → Display & Brightness → Auto-Lock, choose Never while you play.',
+    barvy: { MODRA: 'Blue', CERVENA: 'Red', ZELENA: 'Green', ZLUTA: 'Yellow', BILA: 'White', CERNA: 'Black' }
+  } : {
+    nadpisDomu: 'Skóre v padelu', novyZapas: 'Nový zápas', zpet: 'Zpět', coSeHraje: 'Co se hraje', tymy: 'Týmy',
+    kdoPodava: 'Kdo podává první', hlas: 'Číst skóre nahlas', hlasPopis: 'Telefon po každém bodu přečte skóre. Displej musí svítit.',
+    zacit: 'Začít zápas', menu: 'Menu', zpetBod: 'Zpět', poGemech: 'Po gemech', hotovo: 'Hotovo',
+    zapas: 'Zápas', americano: 'Americano', volne: 'Volná hra', shoda: 'Shoda', starPoint: 'Star point', vyhoda: 'Na výhodu', golden: 'Golden point',
+    sety: 'Vítězné sety', doBodu: 'Do bodů', volneJak: 'Počítá se', jenGemy: 'Jen gemy', seSety: 'Sety',
+    hrac: 'Hráč', tymA: 'Tým 1', tymB: 'Tým 2', zapnuto: 'Zapnuto', vypnuto: 'Vypnuto',
+    rozehrane: 'Rozehrané', dohrane: 'Dohrané', pokracovat: 'Pokračovat', smazat: 'Smazat tenhle zápas?', smazatAno: 'Smazat', zrusit: 'Zrušit',
+    ukoncit: 'Ukončit zápas', ukoncitOtazka: 'Ukončit zápas teď?', ukoncitPopis: 'Skóre zůstane, jak je.', domuZapas: 'Na úvod', zavrit: 'Zavřít',
+    tieBreakOtazka: '6:6 — tie-break, nebo o dva gemy?', tieBreak: 'Tie-break', oDva: 'O dva gemy',
+    kdoZacina: 'Kdo podává?', vyhrali: 'vyhráli', remiza: 'Remíza', nedohrano: 'Nedohráno', gem: 'gem', podaval: 'podával', brejk: 'BREJK', gemV: 'GEM', celkem: 'celkem', minut: 'min',
+    zbyva: 'zbývá',
+    podaniVZapase: 'Zvolíš na začátku zápasu — a každý tým, až poprvé v setu podává.',
+    naCas: 'Kolo na čas', bezCasu: 'Bez času',
+    naCasPopis: 'Kola jdou podle rozpisu pořadatele: první začíná v nastavený čas, další vždy po přestávce — na všech kurtech najednou. Když čas vyprší uprostřed gemu, gem se dohraje, pokud může změnit výsledek. Při shodě rozhoduje jeden míček.',
+    prvniKolo: 'Začátek prvního kola', zacatekTed: 'Teď', zacatekVCas: 'V určený čas', prestavka: 'Přestávka na střídání', zacatekZa: 'ZAČÁTEK ZA',
+    zvZverejnit: 'Zveřejnit na skoretap.com', zvOdkaz: 'Odkaz na zápas',
+    prihlaseniNadpis: 'Přihlas se', prihlaseniUvod: 'Skoretap potřebuje účet. Zápasy se ti zálohují, uvidíš je i na skoretap.com a s novým telefonem o nic nepřijdeš.',
+    prihlaseniJednou: 'Přihlašuješ se jen jednou. Pak Skoretap počítá i bez signálu.', naPlochuPrihlaseni: 'Přidej si Skoretap na plochu: v otevřené kartě Safari může přihlášení po 7 dnech bez návštěvy zmizet.', zasadySoukromi: 'Zásady soukromí',
+    zvUcet: 'Zveřejnit jde jen s účtem Skoretap', zvUcetPopis: 'Přihlásíš se Googlem a vrátíš se k tomuhle zápasu. V telefonu zůstane uložený.', zvPrihlasit: 'Přihlásit se',
+    zvOtazka: 'Zveřejnit tenhle zápas?', zvPopis: 'Kdo zná odkaz, uvidí skóre a průběh zápasu. Skóre se posílá po každém bodu. Bez jmen stránka ukáže jen barvy týmů.',
+    zvBezJmen: 'Zveřejnit bez jmen', zvSeJmeny: 'Se jmény — všichni hráči souhlasí',
+    zvJenMoje: 'Zveřejnit jen s mým jménem', zvJenMojePopis: 'Ostatní hráči budou na stránce jen jako Hráč a číslo.',
+    kdoJsiTy: 'Kdo z hráčů jsi ty?', nikdoZNich: 'Nikdo z nich', rozhodci: 'Rozhodčí', rozhodciS: 'S rozhodčím', rozhodciBez: 'Bez rozhodčího',
+    eso: 'ESO', dvojchyba: 'DVOJCHYBA', druhePodani: '2. PODÁNÍ',
+    zvKopirovat: 'Kopírovat odkaz', zvZkopirovano: 'Odkaz zkopírovaný', zvPoslat: 'Poslat', zvStahnout: 'Stáhnout z webu',
+    zvOdesilam: 'Posílám…', zvOdeslano: 'Odesláno v {cas}', zvCeka: 'Čeká na signál — skóre se pošle, jakmile bude telefon online.', zvChyba: 'Server zápas nepřijal.',
+    zvServer: 'Server teď nebere, zkouším to dál sám.', zvZnovu: 'Zkusit znovu', zvNezkopirovano: 'Odkaz se nepodařilo zkopírovat. Zkopíruj ho ručně.',
+    ahoj: 'Ahoj, {jmeno}', vitej: 'Vítej ve Skoretapu', nic: 'Zatím tu není žádný zápas. Nový připravíš za pár ťuknutí.',
+    sekceUcet: 'Účet a další', mujUcet: 'Můj účet', ucetAno: 'Přihlášený — zápasy, statistiky a fotostudio', ucetNe: 'Přihlas se a uvidíš zápasy z aplikace pro Android', prihlasZnovu: 'Přihlášení vypršelo. Počítat můžeš dál, zveřejnění počká. Ťukni a přihlas se znovu.',
+    otazky: 'Časté otázky', otazkyPopis: 'Nápověda a rady', webPopis: 'Jak to funguje, pro kluby',
+    navod: '<strong>Skoretap na plochu:</strong> v Safari ťukni na Sdílet a pak Přidat na plochu. Pak se otevírá jako aplikace a funguje i bez signálu. Hodinky, přenos na YouTube a zamčený displej umí jen aplikace pro Android.',
+    plCoTeCeka: 'Co tě čeká', plHrajeSe: 'Hraje se', plPozvanka: 'Pozvánka', plPrijmout: 'Přijmout', plOdmitnout: 'Odmítnout',
+    plSledovat: 'Sledovat živě', plPripojit: 'Připojit se kódem', plKodZapasu: 'Kód zápasu (8 znaků)', plPripojitSe: 'Připojit se',
+    plOdkazNeplati: 'Kód neplatí, zápas je plný nebo už začal.', plChyba: 'Nepovedlo se. Zkontroluj připojení k internetu.',
+    plCekaNaStart: 'Čeká se, až zapisovatel zápas spustí.', plDohrany: 'Zápas skončil.', plZruseny: 'Zápas je zrušený.', plNeniKDispozici: 'Zápas už není k dispozici.',
+    plBezSignalu: 'Bez signálu, skóre se obnoví samo.',
+    plNacistNejde: 'Naplánované zápasy se nepodařilo načíst. Bez signálu? Načtou se znovu, až se na tuhle obrazovku vrátíš.', plSety: 'Sety', plGemy: 'gemy', plBody: 'body',
+    plKurt: 'kurt {c}', plSpustiZapisovatel: 'Skóre zapisuje {kdo}. Až zápas spustí, uvidíš ho tady živě.',
+    fedNadpis: 'Zápas turnaje', fedKurt: 'Kurt {k}', fedPrevzit: 'Zapisovat tenhle zápas', fedNeplati: 'Kód neplatí nebo zápas už skončil.',
+    fedVolno: 'Na kurtu {k} teď žádný zápas není.', fedObsazeno: 'Tenhle zápas už zapisuje jiný telefon.', fedNejde: 'Tenhle zápas jde zapsat jen v aplikaci pro Android.', fedUPoradatele: 'Konec zápasu je odeslaný, výsledek je u pořadatele.',
+    fedPotvrzeniNadpis: 'Výsledek pro pořadatele', fedPotvrzeniText: 'Ukaž výsledek soupeřům. Ať ho zkontrolují a potvrdí.', fedPotvrzuje: 'Soupeři potvrzují',
+    fedNesouhlasi: 'Soupeři nesouhlasí', fedOdeslat: 'Odeslat výsledek', fedOpravit: 'Zpět — opravit skóre', fedOdeslano: 'Výsledek je odeslaný pořadateli.',
+    fedCeka: 'Výsledek čeká na signál, odešle se sám.', fedSpor: 'Pořadatel uvidí, že soupeři nesouhlasí, a rozhodne.',
+    fedOdebrano: 'Tenhle zápas tady už zapisovat nejde: převzal ho jiný telefon, nebo ho pořadatel zrušil.',
+    fedDuvod: 'Proč zápas končí?', fedSkrec: 'Skreč — vzdali {t}', fedNenastoupil: 'Nenastoupili {t}', fedJine: 'Jiný důvod',
+    fedOdeslatBez: 'Odeslat bez potvrzení', fedVratit: 'Vrátit zápas pořadateli',
+    fedVratitNejde: 'Zápas už vrátit nejde: padl první bod, nebo ho mezitím uvolnil ředitel.',
+    fedSkoncil: 'Tenhle zápas už skončil.',
+    fedVypnuta: 'Pořadatel zapisování přes Skoretap ukončil. Tenhle zápas tu zapsat nejde.',
+    fedBezPrubehu: 'Zápas už běží, ale jeho průběh tenhle telefon načíst nemůže. Od 0:0 by se skóre u pořadatele přepsalo — výsledek zapíše ředitel turnaje.',
+    fedDalsi: 'Tenhle zápas zapisuje jiný telefon. Na kurtu je na řadě další zápas.', fedDalsiTlacitko: 'Další zápas',
+    ulozisteNadpis: 'Zápas se neukládá', ulozisteChyba: 'V telefonu už pro Skoretap není místo. Skóre se počítá dál, ale když se stránka zavře, poslední body se ztratí. Smaž staré zápasy na úvodu.',
+    ulozisteLoga: 'Místo zabírají i loga ve Fotostudiu — můžeš je tam odebrat.',
+    bezSiteStranka: 'Bez signálu – tahle stránka se otevře, až bude internet.',
+    zamekNadpis: 'Obrazovka může zhasnout', zamekRada: 'V Nastavení → Displej a jas → Automatický zámek nastav Nikdy, dokud hraješ.',
+    barvy: { MODRA: 'Modří', CERVENA: 'Červení', ZELENA: 'Zelení', ZLUTA: 'Žlutí', BILA: 'Bílí', CERNA: 'Černí' }
+  };
+  T = preloz(T, slovnik);
+  // Stejné barvy jako v aplikaci (Motiv.kt) a na skoretap.com.
+  var BARVY = { MODRA: '#003D7C', CERVENA: '#E30613', ZELENA: '#1E7A3C', ZLUTA: '#E0B400', BILA: '#E9E9EE', CERNA: '#3A3A46' };
+  var TMAVY_TEXT = { ZLUTA: true, BILA: true };
+
+  function el(tag, trida, text) {
+    var e = document.createElement(tag);
+    if (trida) e.className = trida;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  document.querySelectorAll('[data-t]').forEach(function (e) { e.textContent = T[e.getAttribute('data-t')]; });
+  document.getElementById('navod').innerHTML = T.navod; // vlastní text, ne cizí data
+  // Výběr jazyka — stejný jako na skoretap.com.
+  vyberJazyka(document.getElementById('jazyk'), jaz);
+  document.getElementById('dlOtazky').href = '../faq.html?lang=' + jaz;
+
+  // Pozdrav a stav účtu. Přihlášení i křestní jméno si pamatuje stránka
+  // Můj účet (ucet.html) — tady se jen čtou, bez sítě.
+  function kresliUcet() {
+    var prihlasen = false, jmeno = '';
+    try { prihlasen = !!localStorage.getItem('skoretap.ucet'); jmeno = localStorage.getItem('skoretap.jmeno') || ''; } catch (e) { /* bez paměti */ }
+    document.getElementById('pozdrav').textContent = prihlasen && jmeno ? T.ahoj.replace('{jmeno}', jmeno) : T.vitej;
+    document.getElementById('teckaUctu').classList.toggle('ano', prihlasen);
+    // Ztracené přihlášení: výzva místo zamčené aplikace. (kontrola 12, 7. 12. 2026)
+    document.getElementById('popisUctu').textContent = prihlasen ? T.ucetAno : (prihlaseniZtraceno() ? T.prihlasZnovu : T.ucetNe);
+  }
+
+  // Povinné přihlášení (053) jen tomu, kdo tu účet nikdy neměl nebo se sám
+  // odhlásil. Ztracené přihlášení (server odmítl obnovu) ani rozehraný zápas
+  // v telefonu počítání nezamknou — jinak by se u kurtu bez signálu nedalo
+  // dohrát. O přihlášení žádá dlaždice účtu na úvodu. (kontrola 12, 7. 12. 2026)
+  function musiSePrihlasit() {
+    if (relace() || prihlaseniZtraceno()) return false;
+    return !nactiZapasy().some(function (x) { return !x.dohrano; });
+  }
+
+  // ------------------------------------------------ uložené zápasy
+  // Jen v tomhle telefonu. Text zápasu má stejný tvar jako v aplikaci.
+  var KLIC = 'skoretap.zapasy';
+  // Když se do localStorage nedá zapsat, drží se zápasy aspoň v paměti —
+  // jinak by se tiše vracel starý stav: zveřejnění by neslo staré pořadí
+  // (server ho zahodí) a odeslaný výsledek turnaje by se nabízel znovu
+  // při každém otevření. (kontrola 8, 6. 12. 2026)
+  var zapasyVPameti = null;
+  function nactiZapasy() {
+    if (zapasyVPameti) return JSON.parse(JSON.stringify(zapasyVPameti));
+    try { return JSON.parse(localStorage.getItem(KLIC) || '[]'); } catch (e) { return []; }
+  }
+  // Plné úložiště: zápas jede dál, ale hráč to musí vědět — dřív se chyba
+  // tiše spolkla a po zavření stránky body chyběly. Hláška jednou, znovu
+  // až po dalším úspěšném uložení. (kontrola 2, 5. 12. 2026)
+  var hlasenoPlne = false;
+  function ulozZapasy(z) {
+    // Nad 30 zápasů odejde jen dohraný, nezveřejněný a úplně odeslaný —
+    // nikdy rozehraný, zveřejněný ani turnajový s neodeslaným výsledkem.
+    // (logika.js, kontrola 8)
+    // Jiný účet v jiné kartě smazal data předchozího: tahle karta je nesmí
+    // uložit zpátky. (kontrola 12, 7. 12. 2026)
+    if (!majitelSedi()) return false;
+    var o = orezZapasy(z, function (x) { return !!nactiFrontuWebu()[x.id] || !!(x.fed && Fed.cekaZapas(x.fed.id)); });
+    o.zrusit.forEach(function (id) { zrusNaWebu(id); }); // nejdřív stáhnout z webu, pak zapomenout
+    zapasyVPameti = o.nechat;
+    try { localStorage.setItem(KLIC, JSON.stringify(o.nechat)); zapasyVPameti = null; hlasenoPlne = false; return true; } catch (e) {
+      if (!hlasenoPlne) {
+        hlasenoPlne = true;
+        // Hráč musí vědět, co místo zabírá — loga ve fotostudiu bývají největší.
+        var loga = false;
+        try { loga = (localStorage.getItem('skoretap.loga') || '[]').length > 2; } catch (x) { /* bez paměti */ }
+        dialog(T.ulozisteNadpis, T.ulozisteChyba + (loga ? '\n' + T.ulozisteLoga : ''), [[T.zavrit, null]]);
+      }
+      return false;
+    }
+  }
+  var aktualni = null; // id zápasu
+  var nastaveniHlasu = { zapnuto: false };
+
+  function ulozAktualni(p) {
+    if (!aktualni) return;
+    var vse = nactiZapasy();
+    var byl = vse.filter(function (x) { return x.id === aktualni; })[0];
+    var z = vse.filter(function (x) { return x.id !== aktualni; });
+    z.unshift({ id: aktualni, text: J.uloz(), dohrano: !!p.konec, upraveno: Date.now(), hlas: nastaveniHlasu.zapnuto,
+      popis: nazevTymu(p, 0) + ' – ' + nazevTymu(p, 1), skore: skoreText(p), web: byl ? byl.web : undefined, fed: byl ? byl.fed : undefined });
+    ulozZapasy(z);
+  }
+
+  // ------------------------------------------------ navigace
+  // Každá obrazovka mimo úvod je krok v historii prohlížeče, takže tlačítko
+  // Zpět (na Androidu i gesto) vrátí na úvod, místo aby zavřelo celou
+  // aplikaci. Roman 12. 11. 2026. Zápas se ukládá po každém bodu, takže
+  // odchod ze zápasu nic neztratí — dá se v něm pokračovat z úvodu.
+  var obrazovka = 'domu';
+  // Po znovunačtení stránky v zápase zůstane v historii položka zápasu,
+  // ale stránka začne na úvodu. Další zápas by přidal položku navíc
+  // a jedno Zpět by pak „nic neudělalo". Taková položka se proto příště
+  // přepíše, místo aby se přidala nová. (kontrola 8, 6. 12. 2026)
+  var polozkaNavic = !!(history.state && history.state.o);
+  function ukaz(id) {
+    if (id !== 'domu' && obrazovka === 'domu' && !polozkaNavic) history.pushState({ o: id }, '');
+    else if (id !== 'domu') history.replaceState({ o: id }, '');
+    obrazovka = id;
+    document.querySelectorAll('.obrazovka').forEach(function (o) { o.classList.toggle('videt', o.id === id); });
+    if (id === 'zapas') drzDisplej(); else pustDisplej();
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('popstate', function () {
+    polozkaNavic = false; // jsme o krok zpátky, na položce úvodu
+    zavriDialog();
+    if (obrazovka !== 'domu') domu(true);
+  });
+  // Tlačítka Zpět a Hotovo jdou stejnou cestou jako systémové Zpět.
+  document.querySelectorAll('[data-zpet],[data-domu]').forEach(function (b) {
+    b.onclick = function () { domu(); };
+  });
+
+  // Přihlašovací obrazovka mimo historii prohlížeče — Zpět z ní nikam nevede.
+  function ukazPrihlaseni() {
+    obrazovka = 'prihlaseni';
+    document.querySelectorAll('.obrazovka').forEach(function (o) { o.classList.toggle('videt', o.id === 'prihlaseni'); });
+    pustDisplej();
+    window.scrollTo(0, 0);
+  }
+  document.getElementById('prihlasit').onclick = function () { venZAplikace('../ucet.html?zpet=app'); };
+
+  // Stránky mimo app/ (Můj účet, Časté otázky, skoretap.com, Zásady,
+  // přihlášení) nejsou v mezipaměti. Bez signálu by ikona na ploše
+  // skončila na chybové stránce Safari bez cesty zpět. Proto se nejdřív
+  // ověří spojení a bez něj zůstane hráč v aplikaci se zprávou.
+  // Pomalé spojení (bez odpovědi do 3 s) se pustí dál. (kontrola 8, 6. 12. 2026)
+  // [pred] se zavolá jen tehdy, když se opravdu odchází.
+  function venZAplikace(url, pred) {
+    var bezSite = function () { dialog(T.bezSiteStranka, null, [[T.zavrit, null]]); };
+    if (navigator.onLine === false) { bezSite(); return; }
+    var hotovo = false;
+    var jdi = function (ok) {
+      if (hotovo) return;
+      hotovo = true;
+      if (!ok) { bezSite(); return; }
+      if (pred) pred();
+      location.href = url;
+    };
+    setTimeout(function () { jdi(true); }, 3000);
+    // HEAD service worker nezachytí (bere jen GET), jde rovnou na síť.
+    fetch(new URL(url, location.href).href, { method: 'HEAD', cache: 'no-store' }).then(function () { jdi(true); }, function () { jdi(false); });
+  }
+  document.querySelectorAll('#domu a.dlazdice, #odkazZasady').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); venZAplikace(a.href); });
+  });
+
+  function domu(zHistorie) {
+    // Z obrazovky mimo úvod se jde vždycky krokem zpět v historii, ať v ní
+    // nezůstane navíc položka a systémové Zpět pak fungovalo dál správně.
+    if (!zHistorie && obrazovka !== 'domu') { history.back(); return; }
+    // Odchod ze zveřejněného rozehraného zápasu: poslední stav leží ve
+    // frontě od posledního tahu (posliNaWeb) a odejde i po odchodu — tady
+    // se jen pošle hned. Jako „ukončený" se neposílá: zápas jde z úvodu
+    // dohrát a aplikace pro Android ho při odchodu taky neukončuje.
+    webOdklad.dopis(); // odložená zpráva dřív, než jádro pustí zápas (kontrola 14)
+    if (aktualni) odesli();
+    aktualni = null;
+    if (zastavSledovani) { zastavSledovani(); zastavSledovani = null; }
+    // Povinné přihlášení jako v aplikaci (rozhodnuti/053). Přihlášení drží
+    // prohlížeč (ucet.js), takže stačí jednou a pak se počítá i bez signálu.
+    if (musiSePrihlasit()) { ukazPrihlaseni(); return; }
+    kresliUcet();
+    var o = document.getElementById('seznam');
+    o.textContent = '';
+    var z = nactiZapasy();
+    [[T.rozehrane, z.filter(function (x) { return !x.dohrano; })], [T.dohrane, z.filter(function (x) { return x.dohrano; })]].forEach(function (sk) {
+      if (!sk[1].length) return;
+      o.appendChild(el('h2', '', sk[0]));
+      sk[1].forEach(function (x) {
+        var r = el('div', 'radekZapasu');
+        var co = el('div', 'co');
+        co.appendChild(el('div', 'kdo', x.popis + '  ' + zlevaDoprava(x.skore)));
+        co.appendChild(el('div', 'kdy', new Date(x.upraveno).toLocaleString(mistni(jaz), { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })));
+        r.appendChild(co);
+        var s = el('button', 'smaz', '×');
+        s.setAttribute('aria-label', T.smazatAno);
+        s.onclick = function (e) { e.stopPropagation(); smazat(x.id); };
+        r.appendChild(s);
+        r.onclick = function () { otevri(x); };
+        o.appendChild(r);
+      });
+    });
+    if (!z.length) o.appendChild(el('p', 'poznamka', T.nic));
+    kresliUcet();
+    ukaz('domu');
+    if (novaVerze) { location.reload(); return; } // nová verze čekala, až bude hráč na úvodu
+    // Co tě čeká — ze serveru, úvod na to nečeká; bez signálu zůstane prázdné. (054)
+    // „Zatím tu není žádný zápas“ nepatří pod naplánované zápasy.
+    kresliCoTeCeka(document.getElementById('coTeCeka'), T, mistni(jaz), sledovat, pripojitKodem).then(function (n) {
+      if (n) document.querySelectorAll('#seznam > .poznamka').forEach(function (p) { p.hidden = true; });
+    });
+  }
+
+  // ------------------------------------------------ naplánovaný zápas (054)
+  var zastavSledovani = null;
+  function sledovat(id, zapas) {
+    ukaz('sledovani');
+    if (zastavSledovani) zastavSledovani();
+    zastavSledovani = sleduj(document.getElementById('sledovaniObsah'), T, mistni(jaz), id, zapas);
+  }
+  function pripojitKodem(kod) {
+    document.getElementById('prekryv').classList.add('videt');
+    oknoPripojeni(document.getElementById('dialog'), T, mistni(jaz), kod, zavriDialog, function () { zavriDialog(); domu(true); });
+  }
+
+  function smazat(id) {
+    dialog(T.smazat, null, [[T.smazatAno, function () {
+      // Zveřejněný zápas zmizí i z webu — jinak by ho odsud nešlo stáhnout.
+      var x = zaznam(id);
+      if (x && x.web && x.web.zapnuto) zrusNaWebu(id);
+      vyradZFronty(id, null); // čekající skóre smazaného zápasu už neposílat
+      ulozZapasy(nactiZapasy().filter(function (x) { return x.id !== id; }));
+      domu();
+    }], [T.zrusit, null]]);
+  }
+
+  function otevri(x) {
+    webOdklad.dopis(); // odložená zpráva dřív, než se jádro přepne (kontrola 14)
+    var t = J.obnov(x.text);
+    if (!t) return;
+    aktualni = x.id;
+    konecOdmitnut = false;
+    nastaveniHlasu.zapnuto = !!x.hlas;
+    var p = JSON.parse(t);
+    if (p.konec) { ukazKonec(p); fedKonec(); } else { ukaz('zapas'); kresli(p); if (nastaveniHlasu.zapnuto) odemkniRec(); }
+  }
+
+  // ------------------------------------------------ příprava
+  var nast = { format: 'klasicky', shoda: 'star_point', sety: 2, americanoDo: 24, volneSety: true, naCas: 0,
+    tymy: [{ barva: 'MODRA', hraci: ['', ''] }, { barva: 'CERVENA', hraci: ['', ''] }], hlas: false };
+  try { var minule = JSON.parse(localStorage.getItem('skoretap.priprava') || 'null'); if (minule) nast = Object.assign(nast, minule); } catch (e) { /* bez paměti */ }
+  // Rozpis pořadatele: zapamatovaný začátek platí jen týž den, jako
+  // v aplikaci — včerejší turnaj by dnešní zápas rozsekal podle cizích hodin.
+  if (nast.prestavka == null) nast.prestavka = 2;
+  if (nast.zacatekTed == null || nast.zacatekDen !== dnes()) nast.zacatekTed = true;
+
+  function volby(id, polozky, vybrana, zmena) {
+    var o = document.getElementById(id) || el('div', 'volby');
+    o.textContent = '';
+    polozky.forEach(function (p) {
+      var b = el('button', '', p[1]);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(p[0] === vybrana));
+      b.onclick = function () { zmena(p[0]); priprava(); };
+      o.appendChild(b);
+    });
+    return o;
+  }
+
+  function priprava() {
+    volby('volbaFormat', [['klasicky', T.zapas], ['americano', T.americano], ['volne', T.volne]], nast.format, function (v) { nast.format = v; });
+
+    var ty = document.getElementById('tymy');
+    // Karty se překreslí, jen když ještě nejsou — jinak by psaní ztrácelo kurzor.
+    if (!ty.children.length) {
+      [0, 1].forEach(function (i) {
+        var k = el('div', 'karta');
+        var barvy = el('div', 'barvy');
+        Object.keys(BARVY).forEach(function (b) {
+          var t = el('button');
+          t.type = 'button';
+          t.style.background = BARVY[b];
+          t.setAttribute('aria-label', T.barvy[b]);
+          t.dataset.barva = b;
+          t.onclick = function () { nast.tymy[i].barva = b; priprava(); };
+          barvy.appendChild(t);
+        });
+        k.appendChild(barvy);
+        [0, 1].forEach(function (h) {
+          var vstup = el('input');
+          vstup.maxLength = 40;
+          vstup.autocomplete = 'off';
+          vstup.placeholder = T.hrac + ' ' + (i * 2 + h + 1);
+          // Zástupný text čtečka po vyplnění nečte — popisek zůstane. (kontrola 13, 8. 12. 2026)
+          vstup.setAttribute('aria-label', vstup.placeholder);
+          vstup.value = nast.tymy[i].hraci[h] || '';
+          vstup.oninput = function () { nast.tymy[i].hraci[h] = vstup.value; kresliJa(); };
+          k.appendChild(vstup);
+        });
+        ty.appendChild(k);
+      });
+    }
+    [0, 1].forEach(function (i) {
+      var k = ty.children[i];
+      k.style.borderLeftColor = BARVY[nast.tymy[i].barva];
+      k.querySelectorAll('.barvy button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.barva === nast.tymy[i].barva)); });
+    });
+
+    var pr = document.getElementById('pravidla');
+    pr.textContent = '';
+    if (nast.format === 'americano') {
+      kresliNaCas(pr);
+      // Na čas se nehraje do součtu — kolo končí časem. (ObrazovkaPripravy)
+      if (!nast.naCas) {
+        pr.appendChild(el('h2', '', T.doBodu));
+        pr.appendChild(volby(null, [[16, '16'], [21, '21'], [24, '24'], [32, '32']], nast.americanoDo, function (v) { nast.americanoDo = v; }));
+      }
+    } else {
+      pr.appendChild(el('h2', '', T.shoda));
+      pr.appendChild(volby(null, [['star_point', T.starPoint], ['vyhoda', T.vyhoda], ['golden_point', T.golden]], nast.shoda, function (v) { nast.shoda = v; }));
+      if (nast.format === 'klasicky') {
+        pr.appendChild(el('h2', '', T.sety));
+        pr.appendChild(volby(null, [[1, '1'], [2, '2'], [3, '3']], nast.sety, function (v) { nast.sety = v; }));
+      } else {
+        pr.appendChild(el('h2', '', T.volneJak));
+        pr.appendChild(volby(null, [[true, T.seSety], [false, T.jenGemy]], nast.volneSety, function (v) { nast.volneSety = v; }));
+        if (!nast.volneSety) kresliNaCas(pr);
+      }
+    }
+    volby('volbaHlas', [[true, T.zapnuto], [false, T.vypnuto]], nast.hlas, function (v) { nast.hlas = v; });
+    volby('volbaRozhodci', [[false, T.rozhodciBez], [true, T.rozhodciS]], !!nast.rozhodci, function (v) { nast.rozhodci = v; });
+    kresliJa();
+  }
+
+  // „Tohle jsem já" (Kdo z hráčů jsi ty?), jako v aplikaci. Pořadí hráče
+  // je pořadí MEZI VYPLNĚNÝMI jmény — prázdné políčko engine nedostane.
+  // Zapamatuje se jméno; s ním se příště vybere sám ten, kdo se jmenuje
+  // stejně, ale jen při jediné shodě (jinak „Nikdo z nich").
+  function hraciPripravy() {
+    var o = [];
+    nast.tymy.forEach(function (x, t) {
+      x.hraci.map(function (j) { return (j || '').replace(/\|/g, '').trim(); }).filter(Boolean)
+        .forEach(function (j, h) { o.push({ t: t, h: h, jmeno: j }); });
+    });
+    return o;
+  }
+  function aktualniJa() {
+    var hraci = hraciPripravy();
+    var j = nast.ja;
+    var presne = j && hraci.filter(function (x) { return x.t === j[0] && x.h === j[1] && x.jmeno === nast.jaJmeno; })[0];
+    if (presne) return [presne.t, presne.h];
+    var shody = hraci.filter(function (x) { return nast.jaJmeno && x.jmeno.toLowerCase() === nast.jaJmeno.toLowerCase(); });
+    return shody.length === 1 ? [shody[0].t, shody[0].h] : null;
+  }
+  function kresliJa() {
+    var ja = aktualniJa();
+    var o = document.getElementById('volbaJa');
+    o.textContent = '';
+    hraciPripravy().forEach(function (x) {
+      var b = el('button', '', x.jmeno);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(!!ja && ja[0] === x.t && ja[1] === x.h));
+      // Barva týmu u jména — dva stejní Petrové z různých týmů se rozliší.
+      b.style.boxShadow = 'inset 6px 0 0 ' + BARVY[nast.tymy[x.t].barva];
+      b.style.paddingLeft = '18px';
+      b.onclick = function () { nast.ja = [x.t, x.h]; nast.jaJmeno = x.jmeno; kresliJa(); };
+      o.appendChild(b);
+    });
+    var n = el('button', '', T.nikdoZNich);
+    n.type = 'button';
+    n.setAttribute('aria-pressed', String(!ja));
+    n.onclick = function () { nast.ja = null; nast.jaJmeno = ''; kresliJa(); };
+    o.appendChild(n);
+  }
+
+  // Kolo na čas jde jen tam, kde to jde v aplikaci: Americano a volná hra
+  // jen na gemy (Pravidla.naCas). Stejné délky jako v aplikaci.
+  function jdeNaCas() { return nast.format === 'americano' || (nast.format === 'volne' && !nast.volneSety); }
+  function kresliNaCas(pr) {
+    pr.appendChild(el('h2', '', T.naCas));
+    pr.appendChild(volby(null, [0, 10, 12, 15, 20, 25, 30, 45, 60].map(function (m) { return [m, m ? m + ' min' : T.bezCasu]; }),
+      nast.naCas, function (v) { nast.naCas = v; }));
+    if (!nast.naCas) return;
+    // Rozpis pořadatele, jako v aplikaci (ObrazovkaPripravy): kdy začíná
+    // první kolo a jak dlouhá je přestávka. Kurty s webem i s aplikací pak
+    // střídají najednou (Harmonogram.kolo v jádře).
+    pr.appendChild(el('h2', '', T.prvniKolo));
+    pr.appendChild(volby(null, [[true, T.zacatekTed], [false, T.zacatekVCas]], nast.zacatekTed, function (v) { nast.zacatekTed = v; }));
+    if (!nast.zacatekTed) {
+      var cas = el('input', 'cas');
+      cas.type = 'time';
+      cas.setAttribute('aria-label', T.prvniKolo); // (kontrola 13, 8. 12. 2026)
+      cas.value = nast.zacatekCas || hodinyTed();
+      nast.zacatekCas = cas.value;
+      cas.onchange = function () { if (cas.value) nast.zacatekCas = cas.value; };
+      pr.appendChild(cas);
+    }
+    pr.appendChild(el('h2', '', T.prestavka));
+    pr.appendChild(volby(null, [0, 1, 2, 3, 4, 5, 10].map(function (m) { return [m, m + ' min']; }), nast.prestavka, function (v) { nast.prestavka = v; }));
+    pr.appendChild(el('p', 'poznamka', T.naCasPopis));
+  }
+  function hodinyTed() { var d = new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  function dnes() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  // Začátek prvního kola v ms: dnes v zadaný čas, nebo teď.
+  function prvniKolo() {
+    if (nast.zacatekTed || !/^\d\d:\d\d$/.test(nast.zacatekCas || '')) return Date.now();
+    var d = new Date();
+    d.setHours(Number(nast.zacatekCas.slice(0, 2)), Number(nast.zacatekCas.slice(3)), 0, 0);
+    // Ve 23:55 zvolené 00:05 je zítra, ne dnešní půlnoc (o 23 h 50 min dřív),
+    // jako v aplikaci. (kontrola 12, 7. 12. 2026)
+    if (Date.now() - d.getTime() > 12 * 3600000) d.setDate(d.getDate() + 1);
+    return d.getTime();
+  }
+
+  document.getElementById('novy').onclick = function () { priprava(); ukaz('priprava'); };
+  document.getElementById('zacit').onclick = function () {
+    nast.zacatekDen = dnes();
+    try { localStorage.setItem('skoretap.priprava', JSON.stringify(nast)); } catch (e) { /* bez paměti */ }
+    webOdklad.dopis(); // odložená zpráva dřív, než se jádro přepne (kontrola 14)
+    var t = J.zaloz(JSON.stringify({
+      format: nast.format, shoda: nast.shoda, sety: nast.sety, americanoDo: nast.americanoDo, volneSety: nast.volneSety,
+      // Jako v aplikaci (ObrazovkaPripravy.jmena): tým bez jmen se jmenuje
+      // podle barvy. Engine prázdný tým nebere.
+      tymy: nast.tymy.map(function (x) {
+        var hraci = x.hraci.map(function (h) { return h.replace(/\|/g, '').trim(); }).filter(Boolean);
+        return { barva: x.barva, hraci: hraci.length ? hraci : [T.barvy[x.barva]] };
+      }),
+      // Kdo podává, se volí až v zápase (karta uprostřed), jako v aplikaci.
+      podavaTym: 0, podavaHrac: 0, volitPodani: true,
+      ja: aktualniJa(),
+      // Zapamatovaný čas se nesmí propsat do formátu, kde volba není vidět.
+      naCas: jdeNaCas() ? nast.naCas : 0,
+      prvniKolo: prvniKolo(), prestavka: nast.prestavka
+    }));
+    if (!t) return;
+    aktualni = String(Date.now());
+    konecOdmitnut = false;
+    nastaveniHlasu.zapnuto = nast.hlas;
+    var p = JSON.parse(t);
+    ulozAktualni(p);
+    ukaz('zapas');
+    kresli(p);
+    if (nast.hlas) odemkniRec(); // iPhone pustí řeč jen po ťuknutí — tohle ji odemkne
+  };
+
+  // ------------------------------------------------ zápas
+  function nazevTymu(p, i) {
+    var t = p.tymy[i];
+    return t.hraci.length ? t.hraci.join(' / ') : T.barvy[t.barva];
+  }
+  // Skóre „6:4  2:1" zleva doprava i v arabštině: obalené izolací směru
+  // LRI…PDI (U+2066…U+2069), jako telefon zlevaDoprava (Znacka.kt).
+  // Bez toho arabština prohodila pořadí setů. (kontrola 14, 8. 12. 2026)
+  function zlevaDoprava(s) { return s ? '⁦' + s + '⁩' : s; }
+
+  function skoreText(p) {
+    var s = p.sety.map(function (x) { return x[0] + ':' + x[1]; });
+    if (!p.konec || p.tymy[0].gemy + p.tymy[1].gemy > 0) s.push(p.tymy[0].gemy + ':' + p.tymy[1].gemy);
+    if (p.format === 'AMERICANO') return p.tymy[0].body + ':' + p.tymy[1].body;
+    return s.join(' ');
+  }
+
+  // Tlačítka týmů se staví jen jednou a pak se mění jejich obsah. Dřív se
+  // po každém bodu postavila znovu a fokus VoiceOver spadl na začátek
+  // stránky — nevidomý hráč musel po každém bodu hledat půlku znovu.
+  // (kontrola 9, 6. 12. 2026)
+  function kresli(p) {
+    var kurt = document.getElementById('kurt');
+    var stara = kurt.querySelectorAll('button.pulka');
+    var ctecka = [];
+    [p.vlevo, 1 - p.vlevo].forEach(function (i, poradi) {
+      var t = p.tymy[i];
+      var b = stara.length === 2 ? stara[poradi] : el('button', 'pulka');
+      b.textContent = '';
+      b.style.background = BARVY[t.barva];
+      b.style.color = TMAVY_TEXT[t.barva] ? '#14141A' : '#FFFFFF';
+      b.appendChild(el('div', 'nazev', nazevTymu(p, i)));
+      var pod = el('div', 'podava');
+      if (p.podavaTym === i && !p.konec) {
+        var m = el('span', 'micek');
+        m.setAttribute('aria-hidden', 'true');
+        pod.appendChild(m);
+        // Jméno podávajícího jen u dvojice; tým bez jmen má jen název.
+        if (t.hraci.length > 1) pod.appendChild(document.createTextNode(t.hraci[p.podavaHrac] || ''));
+      }
+      b.appendChild(pod);
+      b.appendChild(el('div', 'body', t.body));
+      if (p.format !== 'AMERICANO') b.appendChild(el('div', 'gemy', T.gem + ' ' + t.gemy));
+      // Druhé podání se přilepí k bodu, který právě padl — jako v aplikaci.
+      b.onclick = function () { bodTymu(i, function (d) { return d ? J.bodDruhe(i) : J.bod(i); }); };
+      // „Roman, výhoda. Podává Roman." — ze stejných slov jako hlášení.
+      var popis = J.proCtecku ? J.proCtecku(i, jaz) : '';
+      if (popis) { b.setAttribute('aria-label', popis); ctecka.push(popis); } else b.removeAttribute('aria-label');
+      if (b.parentNode !== kurt) kurt.appendChild(b);
+    });
+    var c = document.getElementById('ctecka');
+    if (c && c.textContent !== ctecka.join(' ')) c.textContent = ctecka.join(' ');
+    posledni = p;
+    kresliSety();
+    document.getElementById('zpetBod').disabled = !p.lzeZpet;
+    kresliVolbuPodani(p);
+    document.getElementById('rozhodci').classList.toggle('videt', !!nast.rozhodci && !p.konec);
+    if (p.cekaNaTieBreak) {
+      dialog(T.tieBreakOtazka, null, [[T.tieBreak, function () { tah(J.zvolTieBreak(true)); }], [T.oDva, function () { tah(J.zvolTieBreak(false)); }]]);
+    }
+  }
+
+  // Lišta dole: sety, zbývající výměny, nebo odpočet kola na čas.
+  var posledni = null;
+  function kresliSety() {
+    var p = posledni;
+    if (!p) return;
+    var o = document.getElementById('sety');
+    var sety = zlevaDoprava(p.sety.map(function (s) { return s[0] + ':' + s[1]; }).join('  '));
+    if (p.zbyvaVymen != null) sety = T.zbyva + ' ' + p.zbyvaVymen;
+    var cas = p.konecKola != null && !p.konec;
+    if (cas) {
+      // „GP" — golden point, jako na hodinkách: po konci času při shodě.
+      // Založeno o přestávce nebo před začátkem: odpočítává se začátek kola.
+      var predZacatkem = p.zacatekKola != null && Date.now() < p.zacatekKola && !p.poCase;
+      var ms = Math.max(0, (predZacatkem ? p.zacatekKola : p.konecKola) - Date.now());
+      var s = Math.ceil(ms / 1000);
+      var odpocet = p.rozhodujiciBod ? 'GP' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+      if (predZacatkem) odpocet = T.zacatekZa + ' ' + odpocet;
+      sety = sety && p.format !== 'AMERICANO' ? odpocet + '   ' + sety : odpocet;
+      o.classList.toggle('dochazi', !predZacatkem && (p.rozhodujiciBod || s <= 60));
+    }
+    o.classList.toggle('cas', cas);
+    o.textContent = sety;
+  }
+
+  // Odpočet kola na čas. Engine čas neměří — o konci se dozví tahem
+  // KonecCasu (Pravidla.naCasMinut). Kolo začalo při založení a jeho konec
+  // je uložený se zápasem, takže po zavření a otevření běží dál správně.
+  var konecOdmitnut = false;
+  setInterval(function () {
+    var p = posledni;
+    if (obrazovka !== 'zapas' || !p || p.konecKola == null || p.konec) return;
+    if (Date.now() >= p.konecKola && !p.poCase && !konecOdmitnut) {
+      var t = J.konecCasu();
+      if (t) tah(t); else konecOdmitnut = true; // engine odmítl — neptat se dokola
+      return;
+    }
+    kresliSety();
+  }, 500);
+
+  // Kdo podává. Ptá se na začátku a když tým v setu poprvé podává.
+  // Neblokuje, jako v aplikaci (ObrazovkaZapasu): když se zahraje bod dřív,
+  // platí výchozí podávající a karta zmizí sama.
+  function kresliVolbuPodani(p) {
+    var stara = document.querySelector('#zapas .volbaPodani');
+    if (stara) stara.remove();
+    if (p.cekaNaPodavajiciho == null || p.konec) return;
+    var k = el('div', 'volbaPodani');
+    k.appendChild(el('h3', '', T.kdoZacina));
+    var tymy = p.cekaNaPodavajiciho === -1 ? [0, 1] : [p.cekaNaPodavajiciho];
+    tymy.forEach(function (i) {
+      var t = p.tymy[i];
+      var hraci = t.hraci.length ? t.hraci : [T.barvy[t.barva]];
+      hraci.forEach(function (jmeno, h) {
+        var b = el('button', '', jmeno);
+        b.type = 'button';
+        b.style.borderLeftColor = BARVY[t.barva];
+        b.onclick = function () { tah(J.zvolPodavajiciho(i, h)); };
+        k.appendChild(b);
+      });
+    });
+    document.getElementById('zapas').appendChild(k);
+  }
+
+  function tah(t) {
+    if (!t) return;
+    var p = JSON.parse(t);
+    ulozAktualni(p);
+    posliNaWeb(true);
+    fedPoTahu(p);
+    if (nastaveniHlasu.zapnuto) rekni(J.veta(jaz, 'PODAVAJICI')); // jádro umí všech 26 jazyků
+    if (p.konec) { ukazKonec(p); fedKonec(); return; }
+    kresli(p);
+  }
+
+  // Pojistka proti dvojímu ťuknutí (pojistky.js): druhý bod téhož týmu
+  // do 1,5 s a druhé Zpět do 1,5 s se zahodí, jako v aplikaci.
+  // Druhé podání zůstane zapnuté, když se bod zahodí. (kontrola 2, 5. 12. 2026)
+  function bodTymu(tym, provest) {
+    var ted = Date.now();
+    if (tym != null && !pojistka.smiBod(tym, ted)) return;
+    var d = druhePodani;
+    nastavDruhe(false);
+    var t = provest(d);
+    if (t && tym != null) pojistka.bylBod(tym, ted);
+    tah(t);
+  }
+  function zpetBod() {
+    if (!pojistka.smiZpet(Date.now())) return;
+    var t = J.zpet();
+    if (t) pojistka.poZpet();
+    tah(t);
+  }
+  document.getElementById('zpetBod').onclick = zpetBod;
+
+  // Modul pro rozhodčího (rozhodnuti/025). Eso je bod pro podávajícího,
+  // dvojchyba pro returnujícího — jedno ťuknutí, kdo podává, ví engine.
+  // Druhé podání je příznak k příštímu bodu. Zapíná se v přípravě nebo
+  // v Menu; je to nastavení, ne zápas (rozhodčí může přijít i odejít).
+  var druhePodani = false;
+  function nastavDruhe(v) {
+    druhePodani = v;
+    document.getElementById('druhe').setAttribute('aria-pressed', String(v));
+  }
+  // Eso je bod podávajícího, dvojchyba returnujícího — pojistka hlídá tým,
+  // který bod dostane.
+  function podavajici() { return posledni && posledni.podavaTym != null ? posledni.podavaTym : null; }
+  document.getElementById('eso').onclick = function () { bodTymu(podavajici(), function (d) { return J.eso(d); }); };
+  // Jako v aplikaci: druhé podání v dvojchybě dopočítá Rozhodci sám,
+  // příznak se k ní přidá jen tehdy, když byl zapnutý.
+  document.getElementById('dvojchyba').onclick = function () {
+    var p = podavajici();
+    bodTymu(p == null ? null : 1 - p, function (d) { return J.dvojchyba(d); });
+  };
+  document.getElementById('druhe').onclick = function () { nastavDruhe(!druhePodani); };
+  function prepniRozhodciho() {
+    nast.rozhodci = !nast.rozhodci;
+    if (!nast.rozhodci) nastavDruhe(false);
+    try { localStorage.setItem('skoretap.priprava', JSON.stringify(nast)); } catch (e) { /* bez paměti */ }
+    if (posledni) kresli(posledni);
+  }
+  document.getElementById('menu').onclick = function () {
+    var x = zaznam(aktualni);
+    var naWebu = x && x.web && x.web.zapnuto;
+    // Zápas turnaje: ukončit s důvodem, na web se nezveřejňuje (výsledky má pořadatel).
+    if (x && x.fed) {
+      var tlFed = [[T.ukoncit, fedUkoncit], [nast.rozhodci ? T.rozhodciBez : T.rozhodciS, prepniRozhodciho], [T.domuZapas, function () { domu(); }], [T.zavrit, null]];
+      // Omylem převzatý zápas vrátit, dokud z telefonu nic neodešlo. (kontrola 13, 8. 12. 2026)
+      if (lzeVratitFed(x)) tlFed.splice(1, 0, [T.fedVratit, fedVratit]);
+      dialog(T.menu, null, tlFed);
+      return;
+    }
+    dialog(T.menu, null, [
+      [T.ukoncit, function () {
+        dialog(T.ukoncitOtazka, T.ukoncitPopis, [[T.ukoncit, function () { tah(J.ukoncit()); }], [T.zrusit, null]]);
+      }],
+      [naWebu ? T.zvOdkaz : T.zvZverejnit, function () { if (naWebu) ukazOdkaz(); else zverejnit(); }],
+      [nast.rozhodci ? T.rozhodciBez : T.rozhodciS, prepniRozhodciho],
+      [T.domuZapas, function () { domu(); }],
+      [T.zavrit, null]
+    ]);
+  };
+
+  // ------------------------------------------------ zveřejnění na skoretap.com
+  // Tatáž zpráva jako z aplikace (J.zprava = sync/Zprava.kt, rozhodnuti/049).
+  // Výchozí stav je nesdílet. Zápas na síť nikdy nečeká: posílá se na
+  // pozadí, vždycky celý poslední stav (server starší pořadí nevezme),
+  // a bez signálu se to zkusí znovu. U zápasu: web = {zapnuto, jmena, poradi, odkaz}.
+  var ODKAZ = 'https://skoretap.com/zapas.html?z=';
+  function zaznam(id) { return nactiZapasy().filter(function (x) { return x.id === id; })[0]; }
+  function ulozWeb(id, web) {
+    var z = nactiZapasy();
+    z.forEach(function (x) { if (x.id === id) x.web = web; });
+    ulozZapasy(z);
+  }
+  // Fronta zpráv pro web leží v localStorage, ne jen v paměti: iOS stránku
+  // na pozadí zabije a poslední stav nebo konec zápasu by se už nikdy
+  // neodeslal. Na zápas jedna položka — každá zpráva nese celý stav, takže
+  // novější starší nahradí a konec (poslední zpráva) se neztratí.
+  // Odesílá se při spuštění, po návratu signálu a každých 30 s.
+  // (kontrola 2, 5. 12. 2026)
+  var FRONTA_WEBU = 'skoretap.webFronta';
+  function frontaWebu() { try { return JSON.parse(localStorage.getItem(FRONTA_WEBU) || '{}') || {}; } catch (e) { return {}; } }
+  var frontaVPameti = null; // když se do localStorage nedá zapsat, drží se aspoň tady
+  function ulozFrontuWebu(f) {
+    frontaVPameti = f;
+    try { localStorage.setItem(FRONTA_WEBU, JSON.stringify(f)); frontaVPameti = null; } catch (e) { /* plná paměť: zkusí se z RAM */ }
+  }
+  function nactiFrontuWebu() { return frontaVPameti || frontaWebu(); }
+  function vyradZFronty(id, poradi) {
+    var f = nactiFrontuWebu();
+    // Jen když ji mezitím nepřepsala novější zpráva téhož zápasu.
+    if (f[id] && (poradi == null || f[id].poradi === poradi)) { delete f[id]; ulozFrontuWebu(f); }
+  }
+  var odesila = false, stavWebu = { stav: '', kdy: 0 };
+  // Pořadí zpráv drží paměť (po zápasech); uložené je jen záloha. Při
+  // plném úložišti se nové pořadí nezapsalo, každá zpráva nesla totéž
+  // staré číslo a server je zahazoval, zatímco stránka hlásila „odesláno".
+  // (logika.dalsiPoradi, kontrola 8, 6. 12. 2026)
+  var poradiVPameti = {};
+  function posledniPoradi(x) {
+    var f = nactiFrontuWebu()[x.id];
+    return Math.max(poradiVPameti[x.id] || 0, (x.web && x.web.poradi) || 0, (f && f.poradi) || 0);
+  }
+  // Po bodu se zpráva pro web skládá až po 1,5 s klidu (poslední stav
+  // vyhraje): J.zprava trvá u zápasu s 3000 tahy půl vteřiny a zdržela by
+  // kreslení bodu. Konečný stav, zapnutí a „zkusit znovu" jdou hned. Než
+  // se jádro přepne na jiný zápas (domů, otevřít, založit), čekající zpráva
+  // se dopíše — jádro drží jen otevřený zápas. (kontrola 14, 8. 12. 2026)
+  var ODLOZENI_WEBU_MS = 1500;
+  var webOdklad = odkladac(function () { posliNaWebTed(); }, ODLOZENI_WEBU_MS);
+  function posliNaWeb(odlozit) {
+    var x = aktualni && zaznam(aktualni);
+    if (!x || !x.web || !x.web.zapnuto) { webOdklad.zrus(); return; }
+    if (odlozit && !x.dohrano) webOdklad.naplanuj();
+    else webOdklad.hned();
+  }
+  window.addEventListener('pagehide', function () { webOdklad.dopis(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) webOdklad.dopis(); });
+  function posliNaWebTed() {
+    var x = aktualni && zaznam(aktualni);
+    if (!x || !x.web || !x.web.zapnuto) return;
+    var f0 = nactiFrontuWebu()[x.id];
+    x.web.poradi = dalsiPoradi(poradiVPameti[x.id], x.web.poradi, f0 && f0.poradi);
+    poradiVPameti[x.id] = x.web.poradi;
+    ulozWeb(x.id, x.web);
+    // Zpráva se skládá hned — jádro drží jen otevřený zápas.
+    var f = nactiFrontuWebu();
+    f[x.id] = { poradi: x.web.poradi, zprava: J.zprava(x.web.poradi, false, !!x.web.jmena, T.hrac) };
+    ulozFrontuWebu(f);
+    odesli();
+  }
+  async function odesli() {
+    if (odesila) return;
+    // Jiný účet v jiné kartě: nic neodeslat pod cizím účtem. (kontrola 12)
+    if (!majitelSedi()) return;
+    odesila = true;
+    var hotovo = {};
+    for (;;) {
+      var f = nactiFrontuWebu();
+      var id0 = Object.keys(f).filter(function (k) { return hotovo[k] !== f[k].poradi; })[0];
+      if (!id0 || !majitelSedi()) break;
+      var c = f[id0];
+      if (id0 === aktualni) { stavWebu = { stav: 'posila', kdy: 0 }; kresliWeb(); }
+      try {
+        var id = await rpc('zverejni_zapas', { p_zapas: id0, p_zprava: JSON.parse(c.zprava) });
+        vyradZFronty(id0, c.poradi);
+        hotovo[id0] = c.poradi;
+        var x = zaznam(id0);
+        if (x && x.web && x.web.zapnuto) { x.web.odkaz = ODKAZ + id; ulozWeb(id0, x.web); }
+        else zrusNaWebu(id0); // mezitím stažené: zpráva nesmí stránku vzkřísit
+        if (id0 === aktualni) stavWebu = { stav: 'ok', kdy: Date.now() };
+      } catch (e) {
+        // Trvalé odmítnutí serverem (400, 403, 413…) se neopakuje. 503
+        // („zkus později", hodinový limit), 429, 408, 404 a 5xx se zkouší
+        // dál jako bez signálu (logika.js, kontrola 8). Odhlášení zprávu
+        // nezahodí: odejde po novém přihlášení (otevření stránky).
+        // Bez signálu a „server teď nebere" se hlásí každé jinak
+        // (logika.stavZverejneni, kontrola 13, 8. 12. 2026).
+        var st = stavZverejneni(e, navigator.onLine);
+        if (st === 'chyba') {
+          vyradZFronty(id0, c.poradi);
+          hotovo[id0] = c.poradi;
+          if (id0 === aktualni) stavWebu = { stav: 'chyba', kdy: 0 };
+          continue;
+        }
+        if (id0 === aktualni) stavWebu = { stav: st, kdy: 0 };
+        break;
+      }
+    }
+    odesila = false;
+    kresliWeb();
+  }
+
+  // Stažení z webu: zapamatuje se a zkouší, dokud server nepotvrdí —
+  // právo na výmaz nesmí zmizet s chybějícím signálem.
+  function zrusNaWebu(id) {
+    var s = [];
+    try { s = JSON.parse(localStorage.getItem('skoretap.zrusit') || '[]'); } catch (e) { /* bez paměti */ }
+    if (s.indexOf(id) < 0) s.push(id);
+    try { localStorage.setItem('skoretap.zrusit', JSON.stringify(s)); } catch (e) { /* bez paměti */ }
+    uklid();
+  }
+  async function uklid() {
+    if (!majitelSedi()) return; // (kontrola 12)
+    var s = [];
+    try { s = JSON.parse(localStorage.getItem('skoretap.zrusit') || '[]'); } catch (e) { return; }
+    for (var i = 0; i < s.length; i++) {
+      try {
+        await rpc('zrus_zverejneni', { p_zapas: s[i] });
+      } catch (e) {
+        // Bez signálu i po odhlášení zkusit příště — dřív se po odhlášení
+        // žádost o stažení zahodila, jako by prošla. (kontrola 2, 5. 12. 2026)
+        continue;
+      }
+      var zbyva = JSON.parse(localStorage.getItem('skoretap.zrusit') || '[]').filter(function (x) { return x !== s[i]; });
+      try { localStorage.setItem('skoretap.zrusit', JSON.stringify(zbyva)); } catch (e) { /* bez paměti */ }
+    }
+  }
+  window.addEventListener('online', function () { odesli(); uklid(); });
+
+  // Dvě karty: v jiné kartě (Můj účet) se přihlásil jiný účet a data
+  // předchozího smazal. Tahle karta by jinak dál odesílala jeho frontu pod
+  // novým účtem a uložila jeho zápas zpátky. Odesílání se zastaví a karta
+  // se znovu načte. (kontrola 12, 7. 12. 2026)
+  var majitelKarty = vlastnik();
+  var jinyMajitel = false;
+  function majitelSedi() {
+    var ted = vlastnik();
+    if (!majitelKarty) { majitelKarty = ted; return true; } // data bez majitele převzal první účet
+    if (ted && ted !== majitelKarty) jinyMajitel = true;
+    return !jinyMajitel;
+  }
+  window.addEventListener('storage', function (e) {
+    if (e.key !== null && e.key !== KLIC_RELACE && e.key !== KLIC_VLASTNIK) return;
+    if (!majitelSedi()) { location.reload(); return; }
+    kresliUcet();
+    if (relace() && obrazovka === 'prihlaseni') domu(true);
+    if (relace()) { odesli(); uklid(); }
+  });
+
+  // Zápasy leží jen v prohlížeči: požádat, ať je Safari ani Chrome při
+  // nedostatku místa nebo po 7 dnech nesmaže. Prohlížeč může odmítnout —
+  // pak se nic nemění. (kontrola 12, 7. 12. 2026)
+  try {
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persisted().then(function (uz) { return uz || navigator.storage.persist(); }).catch(function () {});
+    }
+  } catch (e) { /* starý prohlížeč */ }
+  setInterval(function () { if (!odesila && Object.keys(nactiFrontuWebu()).length) odesli(); }, 30000);
+
+  function zverejnit() {
+    if (!relace()) {
+      dialog(T.zvUcet, T.zvUcetPopis, [[T.zvPrihlasit, function () {
+        // Po přihlášení se stránka vrátí sem a otevře tenhle zápas (níž).
+        var id = aktualni;
+        venZAplikace('../ucet.html?zpet=app', function () {
+          try { sessionStorage.setItem('skoretap.poPrihlaseni', id); } catch (e) { /* bez paměti */ }
+        });
+      }], [T.zrusit, null]]);
+      return;
+    }
+    // S „Tohle jsem já" jde ven jen moje jméno, jinak žádné (047).
+    var ja = JSON.parse(J.pohled() || '{}').ja;
+    dialog(T.zvOtazka, ja ? T.zvPopis + '\n' + T.zvJenMojePopis : T.zvPopis, [
+      [ja ? T.zvJenMoje : T.zvBezJmen, function () { zapniWeb(false); }],
+      [T.zvSeJmeny, function () { zapniWeb(true); }],
+      [T.zrusit, null]
+    ]);
+  }
+  function zapniWeb(jmena) {
+    var x = zaznam(aktualni);
+    if (!x) return;
+    // Pořadí jen roste, i po stažení a novém zveřejnění.
+    ulozWeb(x.id, { zapnuto: true, jmena: jmena, poradi: posledniPoradi(x), odkaz: null });
+    posliNaWeb();
+    kresliWeb();
+  }
+  function stahnoutZWebu() {
+    var x = zaznam(aktualni);
+    if (!x || !x.web) return;
+    ulozWeb(x.id, { zapnuto: false, poradi: posledniPoradi(x) });
+    vyradZFronty(x.id, null);
+    stavWebu = { stav: '', kdy: 0 };
+    zrusNaWebu(x.id);
+    kresliWeb();
+  }
+  function stavText() {
+    if (stavWebu.stav === 'posila') return T.zvOdesilam;
+    if (stavWebu.stav === 'ok') return T.zvOdeslano.replace('{cas}', new Date(stavWebu.kdy).toLocaleTimeString(mistni(jaz), { hour: '2-digit', minute: '2-digit' }));
+    if (stavWebu.stav === 'bezSignalu') return T.zvCeka;
+    if (stavWebu.stav === 'server') return T.zvServer;
+    if (stavWebu.stav === 'chyba') return T.zvChyba;
+    if (stavWebu.stav === 'ucet') return T.zvUcet; // čeká na nové přihlášení
+    return '';
+  }
+  function kopiruj(odkaz) {
+    // Selhání schránky (bez povolení, starý prohlížeč) se řekne — dřív se
+    // nestalo nic a hráč myslel, že odkaz má. (kontrola 13, 8. 12. 2026)
+    var nejde = function () {
+      if (obrazovka === 'konec') kresliWeb(T.zvNezkopirovano);
+      else dialog(T.zvOdkaz, T.zvNezkopirovano + '\n' + odkaz, [[T.zavrit, null]]);
+    };
+    if (!navigator.clipboard) { nejde(); return; }
+    navigator.clipboard.writeText(odkaz).then(function () { kresliWeb(T.zvZkopirovano); }).catch(nejde);
+  }
+  function posliOdkaz(odkaz) {
+    if (navigator.share) navigator.share({ url: odkaz }).catch(function () {});
+    else kopiruj(odkaz);
+  }
+  // V zápase: odkaz v dialogu (Menu).
+  function ukazOdkaz() {
+    var x = zaznam(aktualni);
+    var odkaz = x && x.web && x.web.odkaz;
+    var tl = [];
+    if (odkaz) {
+      tl.push([T.zvKopirovat, function () { kopiruj(odkaz); }]);
+      if (navigator.share) tl.push([T.zvPoslat, function () { posliOdkaz(odkaz); }]);
+    }
+    tl.push([T.zvStahnout, stahnoutZWebu], [T.zavrit, null]);
+    dialog(T.zvOdkaz, [odkaz, stavText()].filter(Boolean).join('\n'), tl);
+  }
+  // Po zápase: karta nad podrobnostmi. Překreslí se i při změně stavu odesílání.
+  function kresliWeb(hlaska) {
+    var o = document.getElementById('konecWeb');
+    if (!o || obrazovka !== 'konec') return;
+    o.textContent = '';
+    var x = zaznam(aktualni);
+    if (!x) return;
+    if (x.fed) {
+      if (x.fed.odeslano) o.appendChild(el('p', 'poznamka', Fed.ceka() ? T.fedCeka : (x.fed.spor ? T.fedSpor + ' ' : '') + T.fedOdeslano));
+      else if (x.fed.odebrano) o.appendChild(el('p', 'poznamka', T.fedOdebrano));
+      return;
+    }
+    var k = el('div', 'zverejneni');
+    if (!x.web || !x.web.zapnuto) {
+      var b = el('button', 'tlacitko', T.zvZverejnit);
+      b.style.width = '100%';
+      b.onclick = zverejnit;
+      k.appendChild(b);
+    } else {
+      k.appendChild(el('h2', '', T.zvOdkaz));
+      if (x.web.odkaz) {
+        var a = el('a', 'adresa', x.web.odkaz);
+        a.href = x.web.odkaz; a.target = '_blank'; a.rel = 'noopener';
+        a.style.color = 'var(--micek)';
+        a.style.display = 'block';
+        k.appendChild(a);
+      }
+      var st = hlaska || stavText();
+      if (st) k.appendChild(el('p', 'poznamka', st));
+      var v = el('div', 'volby');
+      v.style.marginTop = '10px';
+      var tl = [];
+      if (x.web.odkaz) {
+        tl.push([T.zvKopirovat, function () { kopiruj(x.web.odkaz); }]);
+        if (navigator.share) tl.push([T.zvPoslat, function () { posliOdkaz(x.web.odkaz); }]);
+      }
+      // Trvale odmítnutá zpráva z fronty odešla — zkusit znovu jde jen
+      // ručně, s novou zprávou. (kontrola 13, 8. 12. 2026)
+      if (stavWebu.stav === 'chyba' && !hlaska) tl.unshift([T.zvZnovu, function () { stavWebu = { stav: '', kdy: 0 }; posliNaWeb(); }]);
+      tl.push([T.zvStahnout, stahnoutZWebu]);
+      tl.forEach(function (t) { var b2 = el('button', '', t[0]); b2.type = 'button'; b2.onclick = t[1]; v.appendChild(b2); });
+      k.appendChild(v);
+    }
+    o.appendChild(k);
+  }
+
+  // ------------------------------------------------ zápas turnaje (055, 058)
+  // Převzetí z QR na kurtu nebo odkazu, stav po bodu, na konci potvrzení
+  // soupeřem. Logika odesílání je ve federace.js; tady obrazovky.
+  function ulozFed(fed) {
+    var z = nactiZapasy();
+    z.forEach(function (x) { if (x.id === aktualni) x.fed = fed; });
+    ulozZapasy(z);
+  }
+  // Stav po tahu. Kontrola 13, 8. 12. 2026: první stav až po prvním bodu
+  // (převzetí samo dřív poslalo 0:0 a „hraje se"); na konci hned konečný
+  // stav s vítězem, konec až po potvrzení; se stavem jde i záznam zápasu
+  // (převzetí jiným telefonem pokračuje z něj) a čas prvního bodu.
+  function fedPoTahu(p) {
+    var x = zaznam(aktualni);
+    if (!x || !x.fed || x.fed.odeslano || x.fed.odebrano) return;
+    var skore = JSON.parse(J.skoreFederace());
+    if (!x.fed.poslano && !p.konec && skorePrazdne(skore)) return;
+    if (!x.fed.poslano) ulozFed(Object.assign({}, x.fed, { poslano: true }));
+    var text = J.uloz();
+    var casy = casyZeZaznamu(text);
+    Fed.posliStav(x.fed.id, skore, zaznamProServer(text), casy && casy.zacatek);
+  }
+  // Převzatý zápas jde vrátit, dokud z telefonu neodešel stav.
+  function lzeVratitFed(x) {
+    return !!(x && x.fed && !x.fed.poslano && !x.fed.odeslano && !x.fed.odebrano);
+  }
+  async function fedVratit() {
+    var x = zaznam(aktualni);
+    if (!lzeVratitFed(x)) return;
+    var ok;
+    try { ok = await Fed.vrat(x.fed.id); } catch (e) { dialog(T.fedNadpis, T.plChyba, [[T.zavrit, null]]); return; }
+    if (!ok) { dialog(T.fedNadpis, T.fedVratitNejde, [[T.zavrit, null]]); return; }
+    var id = x.id;
+    ulozZapasy(nactiZapasy().filter(function (y) { return y.id !== id; }));
+    domu();
+  }
+  function fedKonec() {
+    var x = zaznam(aktualni);
+    if (!x || !x.fed || x.fed.odeslano || x.fed.odebrano) return;
+    var vysledek = zlevaDoprava(x.skore);
+    var odeslat = function (potvrdit) {
+      var f = Object.assign({}, x.fed, { odeslano: true, spor: potvrdit === false });
+      var casy = casyZeZaznamu(J.uloz());
+      Fed.posliKonec(x.fed.id, JSON.parse(J.skoreFederace()), x.fed.duvod || null, x.fed.potvrzeni ? potvrdit : null, casy);
+      ulozFed(f);
+      kresliWeb();
+    };
+    var opravit = function () {
+      var t = J.zpet();
+      if (!t) return;
+      var f = Object.assign({}, x.fed); delete f.duvod; ulozFed(f);
+      var p = JSON.parse(t); ulozAktualni(p); fedPoTahu(p); ukaz('zapas'); kresli(p);
+    };
+    var tl = x.fed.potvrzeni
+      ? [[T.fedPotvrzuje, function () { odeslat(true); }], [T.fedNesouhlasi, function () { odeslat(false); }], [T.fedOpravit, opravit]]
+      : [[T.fedOdeslat, function () { odeslat(null); }], [T.fedOpravit, opravit]];
+    // Skreč, nenastoupení, jiný důvod: soupeř u telefonu být nemusí —
+    // potvrzení zůstane prázdné a rozhodne ředitel. (kontrola 13, 8. 12. 2026)
+    if (x.fed.potvrzeni && x.fed.duvod) tl.splice(2, 0, [T.fedOdeslatBez, function () { odeslat(null); }]);
+    dialog(T.fedPotvrzeniNadpis, vysledek + (x.fed.potvrzeni ? '\n' + T.fedPotvrzeniText : ''), tl);
+  }
+  function fedUkoncit() {
+    var p = posledni;
+    var x = zaznam(aktualni);
+    if (!p || !x || !x.fed) return;
+    var konec = function (duvod) {
+      ulozFed(Object.assign({}, x.fed, { duvod: duvod }));
+      tah(J.ukoncit());
+    };
+    dialog(T.fedDuvod, null, [
+      [T.fedSkrec.replace('{t}', nazevTymu(p, 0)), function () { konec('skrec_a'); }],
+      [T.fedSkrec.replace('{t}', nazevTymu(p, 1)), function () { konec('skrec_b'); }],
+      [T.fedNenastoupil.replace('{t}', nazevTymu(p, 0)), function () { konec('nenastoupil_a'); }],
+      [T.fedNenastoupil.replace('{t}', nazevTymu(p, 1)), function () { konec('nenastoupil_b'); }],
+      [T.fedJine, function () { konec('jine'); }],
+      [T.zrusit, null]
+    ]);
+  }
+  window.addEventListener('skoretap-fed', function () { kresliWeb(); });
+  // Server už zápis nebere (jiný telefon, zrušeno).
+  // Konec po ztracené odpovědi: výsledek už u pořadatele je. (kontrola 2, 5. 12. 2026)
+  Fed.priUPoradatele(function () { dialog(T.fedNadpis, T.fedUPoradatele, [[T.zavrit, null]]); });
+  Fed.priOdmitnuti(function (id) {
+    var z = nactiZapasy();
+    var byl = false;
+    z.forEach(function (x) { if (x.fed && x.fed.id === id && !x.fed.odebrano) { x.fed.odebrano = true; byl = true; } });
+    if (!byl) return;
+    ulozZapasy(z);
+    dialog(T.fedNadpis, T.fedOdebrano, [[T.zavrit, null]]);
+  });
+  async function otevriFederaci(cil) {
+    var z;
+    try { z = await Fed.najdi(cil); } catch (e) { dialog(T.fedNadpis, T.plChyba, [[T.zavrit, null]]); return; }
+    // Vypnutá federace (071) — říct proč, ne „kód neplatí". (kontrola 13, 8. 12. 2026)
+    if (z && z.vypnuta && !z.id) { dialog(T.fedNadpis, T.fedVypnuta, [[T.zavrit, null]]); return; }
+    if (!z) { dialog(T.fedNadpis, cil.kurt ? T.fedVolno.replace('{k}', cil.kurt) : T.fedNeplati, [[T.zavrit, null]]); return; }
+    // Už ho zapisuju tady: pokračovat v uloženém.
+    var muj = nactiZapasy().filter(function (x) { return x.fed && x.fed.id === z.id && !x.fed.odebrano; })[0];
+    if (muj && z.zapisovatel_ja) { otevri(muj); return; }
+    // Na kurtu zapisuje jiný telefon a je tam další zápas: nabídnout ho.
+    // QR na kurtu se dřív zasekl na cizím zápase. (kontrola 13, 8. 12. 2026)
+    if (z.obsazeno && !z.zapisovatel_ja && z.dalsi) {
+      var d = z.dalsi;
+      dialog(T.fedNadpis, T.fedDalsi, [[T.fedDalsiTlacitko, function () { nabidniPrevzeti(d); }], [T.zrusit, null]]);
+      return;
+    }
+    if (z.obsazeno && !z.zapisovatel_ja) { dialog(T.fedNadpis, T.fedObsazeno, [[T.zavrit, null]]); return; }
+    if (z.stav === 'dohrany' || z.stav === 'ukonceny') { dialog(T.fedNadpis, T.fedSkoncil, [[T.zavrit, null]]); return; }
+    if (z.stav !== 'planovany' && z.stav !== 'bezi') { dialog(T.fedNadpis, T.fedNeplati, [[T.zavrit, null]]); return; }
+    nabidniPrevzeti(z);
+  }
+  function nabidniPrevzeti(z) {
+    var n = Fed.nastaveniZapasu(z, T.barvy);
+    if (!n) { dialog(T.fedNadpis, T.fedNejde, [[T.zavrit, null]]); return; }
+    var jm = function (t) { return t.hraci.join(' / '); };
+    var popis = [z.turnaj, z.kurt ? T.fedKurt.replace('{k}', z.kurt) : '', jm(n.tymy[0]) + '  vs  ' + jm(n.tymy[1])].filter(Boolean).join('\n');
+    dialog(T.fedNadpis, popis, [[T.fedPrevzit, async function () {
+      var p2;
+      try { p2 = await Fed.prevezmi(z.kod); } catch (e) {
+        // Server řekne proč (obsazeno, skončil, vypnutá federace…). (kontrola 13)
+        dialog(T.fedNadpis, odmitnutoServerem(e) ? T[duvodPrevzeti(e.zprava)] : T.plChyba, [[T.zavrit, null]]);
+        return;
+      }
+      var id = (p2 && p2.id) || z.id;
+      // Převzato znovu (ředitel uvolnil): uložený tady je nejnovější.
+      var muj = nactiZapasy().filter(function (x) { return x.fed && x.fed.id === id && !x.fed.odeslano && !x.fed.odebrano; })[0];
+      if (muj) { otevri(muj); return; }
+      // Běžící zápas z jiného telefonu: pokračovat ze záznamu na serveru,
+      // ne od 0:0 — to by u pořadatele přepsalo skóre. (071, kontrola 13)
+      var t;
+      webOdklad.dopis(); // odložená zpráva dřív, než se jádro přepne (kontrola 14)
+      if (p2 && p2.stav === 'bezi' && p2.zaznam) {
+        t = J.obnov(p2.zaznam);
+        if (!t) {
+          try { await Fed.vrat(id); } catch (e) { /* vrátí ho ředitel */ }
+          dialog(T.fedNadpis, T.fedBezPrubehu, [[T.zavrit, null]]);
+          return;
+        }
+      } else {
+        t = J.zaloz(JSON.stringify(n));
+      }
+      if (!t) { dialog(T.fedNadpis, T.fedNejde, [[T.zavrit, null]]); return; }
+      aktualni = String(Date.now());
+      konecOdmitnut = false;
+      nastaveniHlasu.zapnuto = false;
+      var p = JSON.parse(t);
+      ulozAktualni(p);
+      // Nic se neposílá: první stav až po prvním bodu (fedPoTahu).
+      ulozFed({ id: id, kod: z.kod, potvrzeni: z.potvrzeni_chce !== false, turnaj: z.turnaj || '', kurt: z.kurt || '' });
+      // Ze záznamu může přijít i dohraný (předchozí telefon nestihl odeslat).
+      if (p.konec) { ukazKonec(p); fedKonec(); } else { ukaz('zapas'); kresli(p); }
+    }], [T.zrusit, null]]);
+  }
+
+  // ------------------------------------------------ po zápase
+  function ukazKonec(p) {
+    pustDisplej();
+    // Klasický zápas bez vítěze (ručně ukončený, skreč) není remíza, je
+    // nedohraný — jako telefon. Remíza jen ve volné hře a Americanu.
+    // (kontrola 14, 8. 12. 2026)
+    var nad = p.vitez != null ? nazevTymu(p, p.vitez) + ' ' + T.vyhrali : p.format === 'KLASICKY' ? T.nedohrano : T.remiza;
+    document.getElementById('konecNadpis').textContent = nad;
+    // Skóre, průběh, statistiky, hráči a fotostudio — jako v aplikaci.
+    var d = document.getElementById('konecDetail');
+    d.textContent = '';
+    var z = nactiZapasy().filter(function (x) { return x.id === aktualni; })[0];
+    vykresliDetail(d, J, { en: en, jazyk: jaz, slovnik: slovnik, kdy: z ? Number(z.id) || z.upraveno : Date.now() });
+    document.getElementById('konecZpet').hidden = !lzeZpetZKonce(p, z);
+    ukaz('konec');
+    kresliWeb();
+  }
+  // Zpět z obrazovky po zápase, jako v aplikaci. U zápasu turnaje jen do
+  // odeslání výsledku — pak by se telefon a pořadatel rozešli (stejně jako
+  // „Zpět — opravit skóre" ve fedKonec). (kontrola 2, 5. 12. 2026)
+  function lzeZpetZKonce(p, x) {
+    if (!p || !p.lzeZpet) return false;
+    return !(x && x.fed && (x.fed.odeslano || x.fed.odebrano));
+  }
+  document.getElementById('konecZpet').onclick = function () {
+    var x = zaznam(aktualni);
+    if (!lzeZpetZKonce(JSON.parse(J.pohled() || '{}'), x)) return;
+    if (!pojistka.smiZpet(Date.now())) return;
+    var t = J.zpet();
+    if (!t) return;
+    pojistka.poZpet();
+    if (x && x.fed) { var f = Object.assign({}, x.fed); delete f.duvod; ulozFed(f); }
+    var p = JSON.parse(t);
+    ulozAktualni(p);
+    posliNaWeb(true);
+    fedPoTahu(p);
+    ukaz('zapas');
+    kresli(p);
+  };
+
+  // ------------------------------------------------ dialog
+  function dialog(nadpis, popis, tlacitka) {
+    var d = document.getElementById('dialog');
+    d.textContent = '';
+    var h = el('h3', '', nadpis);
+    h.id = 'dialogNadpis';
+    d.appendChild(h);
+    if (popis) d.appendChild(el('p', 'poznamka', popis));
+    var t = el('div', 'tlacitka');
+    tlacitka.forEach(function (x, i) {
+      var b = el('button', i === 0 ? 'hlavni' : 'tlacitko', x[0]);
+      b.onclick = function () { zavriDialog(); if (x[1]) x[1](); };
+      t.appendChild(b);
+    });
+    d.appendChild(t);
+    // Čtečka musí dialog ohlásit a fokus do něj přejít; po zavření se
+    // vrátí tam, kde byl. (kontrola 9)
+    if (!document.getElementById('prekryv').classList.contains('videt')) predDialogem = document.activeElement;
+    document.getElementById('prekryv').classList.add('videt');
+    var prvni = t.querySelector('button');
+    if (prvni) prvni.focus();
+  }
+  var predDialogem = null;
+  function zavriDialog() {
+    document.getElementById('prekryv').classList.remove('videt');
+    if (predDialogem && document.contains(predDialogem)) { try { predDialogem.focus(); } catch (e) { /* nic */ } }
+    predDialogem = null;
+  }
+
+  // ------------------------------------------------ hlas a displej
+  // Hlas: celá značka jazyka (de-DE) a hlas vybraný podle ní — iPhone
+  // s „de" někdy četl jiným jazykem. cancel() a speak() ve stejné chvíli
+  // Safari občas spolkne, proto se po cancel() chvíli počká. První ťuknutí
+  // v zápase řeč odemkne (iPhone ji jinak pustí jen přímo po ťuknutí), aby
+  // fungovalo i hlášení po konci času. (logika.vyberHlas, kontrola 8)
+  var hlasy = [];
+  function nactiHlasy() { try { hlasy = speechSynthesis.getVoices() || []; } catch (e) { /* bez hlasů */ } }
+  if ('speechSynthesis' in window) {
+    nactiHlasy();
+    try { speechSynthesis.addEventListener('voiceschanged', nactiHlasy); } catch (e) { speechSynthesis.onvoiceschanged = nactiHlasy; }
+  }
+  var recOdemcena = false, odlozenaVeta = null;
+  function rekni(veta) {
+    if (!('speechSynthesis' in window)) return;
+    var u = new SpeechSynthesisUtterance(veta || ' ');
+    u.lang = znackaHlasu(jaz);
+    if (!hlasy.length) nactiHlasy();
+    var h = vyberHlas(hlasy, jaz);
+    if (h) u.voice = h;
+    if (!veta) u.volume = 0;
+    clearTimeout(odlozenaVeta);
+    if (speechSynthesis.speaking || speechSynthesis.pending) {
+      speechSynthesis.cancel();
+      odlozenaVeta = setTimeout(function () { speechSynthesis.speak(u); }, 80);
+    } else {
+      speechSynthesis.speak(u);
+    }
+  }
+  function odemkniRec() {
+    if (recOdemcena || !('speechSynthesis' in window)) return;
+    recOdemcena = true;
+    rekni('');
+  }
+  // Ťuknutí kamkoli v zápase (i na Menu) — capture, ať je to ještě uvnitř ťuknutí.
+  document.getElementById('zapas').addEventListener('click', function () {
+    if (nastaveniHlasu.zapnuto) odemkniRec();
+  }, true);
+
+  // Displej musí při zápase svítit. Zhasnutý telefon web uspí.
+  // Když prohlížeč displej držet neumí nebo odmítne, hráč to musí vědět
+  // a dostane jednou radu, jak to nastavit v iPhonu. (kontrola 8, 6. 12. 2026)
+  var zamekDispleje = null;
+  function drzDisplej() {
+    if (zamekDispleje) return;
+    if (!('wakeLock' in navigator)) { radaKDispleji(); return; }
+    navigator.wakeLock.request('screen').then(function (z) { zamekDispleje = z; z.addEventListener('release', function () { zamekDispleje = null; }); })
+      .catch(function () { if (document.visibilityState === 'visible') radaKDispleji(); });
+  }
+  var radaUkazana = false;
+  function radaKDispleji() {
+    if (radaUkazana) return;
+    try { if (localStorage.getItem('skoretap.radaDispleje')) { radaUkazana = true; return; } } catch (e) { /* bez paměti */ }
+    // Až po vykreslení zápasu a jen když není otevřený jiný dialog (tie-break).
+    setTimeout(function () {
+      if (radaUkazana || obrazovka !== 'zapas' || document.getElementById('prekryv').classList.contains('videt')) return;
+      radaUkazana = true;
+      try { localStorage.setItem('skoretap.radaDispleje', '1'); } catch (e) { /* bez paměti: aspoň do zavření */ }
+      dialog(T.zamekNadpis, T.zamekRada, [[T.zavrit, null]]);
+    }, 300);
+  }
+  function pustDisplej() { if (zamekDispleje) { zamekDispleje.release(); zamekDispleje = null; } }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && document.getElementById('zapas').classList.contains('videt')) drzDisplej();
+  });
+
+  // Návrat z Můj účet tlačítkem Zpět: stránka se vrátí z paměti prohlížeče,
+  // ale přihlášení se mezitím mohlo změnit.
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted) return;
+    kresliUcet();
+    // Odhlášení na Můj účet, nebo přihlášení mezitím jinde.
+    if (musiSePrihlasit() && obrazovka !== 'zapas') ukazPrihlaseni();
+    else if (!musiSePrihlasit() && obrazovka === 'prihlaseni') domu(true);
+    // Po novém přihlášení odejde, co čekalo. (kontrola 2, 5. 12. 2026)
+    if (relace()) { odesli(); uklid(); }
+  });
+
+  // Nová verze (sw.js, VERZE): service worker podává celou aplikaci z mezipaměti
+  // jedné verze. Když se nainstaluje nová, stránka se znovu načte — ale
+  // jen na úvodu, nikdy uprostřed zápasu; jinak počká na návrat na úvod
+  // (domu). Při úplně první instalaci se nenačítá. (kontrola 8, 6. 12. 2026)
+  var novaVerze = false;
+  if ('serviceWorker' in navigator) {
+    var meloRidice = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!meloRidice) { meloRidice = true; return; }
+      novaVerze = true;
+      if ((obrazovka === 'domu' || obrazovka === 'prihlaseni') && !document.getElementById('prekryv').classList.contains('videt')) location.reload();
+    });
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      // Aplikace na ploše může běžet dny — po návratu do ní se zeptat na novou verzi.
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible' && navigator.onLine !== false) reg.update().catch(function () {});
+      });
+    }).catch(function () {});
+  }
+  domu();
+  uklid();
+  odesli(); // skóre, které neodešlo před zavřením stránky (kontrola 2, 5. 12. 2026)
+  // Odkaz na naplánovaný zápas: skoretap.com/z.html?k=KOD vede sem jako app/#z=KOD.
+  // Nepřihlášený se nejdřív přihlásí; kód počká v sessionStorage. (054)
+  (function () {
+    var kod = kodZ(location.hash);
+    if (kod) { try { sessionStorage.setItem('skoretap.kodPlanu', kod); } catch (e) { /* bez paměti */ } history.replaceState(null, '', location.pathname); }
+    try { kod = kod || sessionStorage.getItem('skoretap.kodPlanu'); } catch (e) { /* bez paměti */ }
+    if (!kod || !relace()) return;
+    try { sessionStorage.removeItem('skoretap.kodPlanu'); } catch (e) { /* bez paměti */ }
+    pripojitKodem(kod);
+  })();
+  // QR na kurtu / odkaz na zápas turnaje: skoretap.com/f.html vede sem jako
+  // app/#ft=KOD&fk=KURT nebo app/#fz=KOD. Nepřihlášený se nejdřív přihlásí. (055, 058)
+  (function () {
+    var cil = Fed.cilZOdkazu(location.hash);
+    if (cil) { try { sessionStorage.setItem('skoretap.fedCil', JSON.stringify(cil)); } catch (e) { /* bez paměti */ } history.replaceState(null, '', location.pathname); }
+    try { cil = cil || JSON.parse(sessionStorage.getItem('skoretap.fedCil') || 'null'); } catch (e) { /* bez paměti */ }
+    if (!cil || !relace()) return;
+    try { sessionStorage.removeItem('skoretap.fedCil'); } catch (e) { /* bez paměti */ }
+    otevriFederaci(cil);
+  })();
+  // Návrat z přihlášení (Zveřejnit na skoretap.com): otevřít zápas a ptát se dál.
+  (function () {
+    var id = null;
+    try { id = sessionStorage.getItem('skoretap.poPrihlaseni'); sessionStorage.removeItem('skoretap.poPrihlaseni'); } catch (e) { /* bez paměti */ }
+    var x = id && zaznam(id);
+    if (!x) return;
+    otevri(x);
+    if (relace()) zverejnit();
+  })();
+</script>
+</body>
+</html>

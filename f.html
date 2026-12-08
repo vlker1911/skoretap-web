@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Skoretap — turnajový zápas</title>
+<link rel="icon" href="/app/ikona-192.png">
+<!--
+  QR na kurtu a odkaz na zápas federace (rozhodnuti/055):
+  skoretap.com/f.html?t=<kód turnaje>&k=<kurt>, nebo ?z=<kód zápasu>.
+  Na Androidu s aplikací se odkaz otevře rovnou v ní (assetlinks.json).
+  Sem se dostane jen telefon bez aplikace — stránka nabídne webovou verzi
+  (app/#ft=…&fk=… nebo app/#fz=…) a aplikaci. Nic neposílá, nic nečte ze serveru.
+-->
+<style>
+  :root { --pozadi: #14141A; --text: #FFFFFF; --tlumeny: rgba(255,255,255,.72); --micek: #C8F000; --karta: rgba(255,255,255,.06); }
+  * { box-sizing: border-box; }
+  /* .tlacitko má display:block a atribut hidden by ho jinak neskryl (kontrola 10, 7. 12. 2026) */
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--pozadi); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 32px 16px 64px; }
+  .znacka { color: var(--micek); font-weight: 800; letter-spacing: .06em; font-size: 14px; }
+  h1 { font-size: 28px; margin: 8px 0 16px; }
+  p { color: var(--tlumeny); }
+  .tlacitko { display: block; text-align: center; background: var(--micek); color: #14141A; font-weight: 800; text-decoration: none; padding: 16px; border-radius: 999px; margin: 20px 0 12px; font-size: 18px; }
+  .karta { background: var(--karta); border-radius: 16px; padding: 4px 20px 12px; margin: 16px 0; }
+  hr { border: 0; border-top: 1px solid rgba(255,255,255,.12); margin: 40px 0; }
+  a { color: var(--micek); }
+  .kurt { font-weight: 800; color: var(--text); }
+</style>
+</head>
+<body>
+<main>
+<div class="znacka">SKORETAP</div>
+<!-- Neutrálně: QR mají federace i kluby pořádající turnaj (kontrola 5, 6. 12. 2026). -->
+<h1>Turnajový zápas</h1>
+<p id="cs-co">Tímhle kódem se zapisuje skóre turnajového zápasu<span id="cs-kurt"></span>.</p>
+<p id="cs-bezKurtu" class="kurt" hidden>Na iPhonu naskenuj QR kód přímo na kurtu (ten je pro každý kurt).</p>
+<a class="tlacitko" id="cs-web" href="app/">Zapisovat ve webové verzi</a>
+<div class="karta">
+  <p id="cs-iphone"><b>iPhone a jiné telefony:</b> ťukni na tlačítko nahoře. Otevře se webová verze
+  Skoretapu, přihlásíš se a zápas zapisuješ rovnou v prohlížeči.</p>
+  <p><b>Android:</b> lepší je aplikace — <a href="stahnout.html">stáhni ji</a>, přihlas se
+  a znovu naskenuj QR na kurtu. Aplikace zápas otevře sama a umí i hodinky.</p>
+</div>
+
+<hr>
+
+<div class="znacka">SKORETAP</div>
+<h1>Tournament match</h1>
+<p>This code is for keeping score of a tournament match<span id="en-kurt"></span>.</p>
+<p id="en-bezKurtu" class="kurt" hidden>On iPhone, scan the QR code on the court itself (there is one for each court).</p>
+<a class="tlacitko" id="en-web" href="app/">Keep score in the web version</a>
+<div class="karta">
+  <p id="en-iphone"><b>iPhone and other phones:</b> tap the button above. The Skoretap web version opens,
+  you sign in and keep score right in the browser.</p>
+  <p><b>Android:</b> the app is better — <a href="stahnout.html">get it</a>, sign in and
+  scan the QR code on the court again. The app opens the match and works with watches.</p>
+</div>
+</main>
+<script>
+  var q = new URLSearchParams(location.search);
+  var kurt = (q.get('k') || '').slice(0, 40);
+  // Odkaz do webové verze (rozhodnuti/055, 058; od 4. 12. 2026 i z iPhonu).
+  var t = (q.get('t') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  var z = (q.get('z') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  var cil = z.length === 8 ? 'app/#fz=' + z : (t.length === 8 && kurt ? 'app/#ft=' + t + '&fk=' + encodeURIComponent(kurt) : 'app/');
+  document.getElementById('cs-web').href = cil;
+  document.getElementById('en-web').href = cil;
+  // QR „Turnaj na celý den" nemá kurt (jen ?t=). Webová verze bez kurtu
+  // zápas nenajde (prázdná aplikace, „Kód neplatí"), proto mimo Android
+  // místo tlačítka rada naskenovat QR na kurtu (kontrola 5, 6. 12. 2026).
+  if (!z && t.length === 8 && !kurt && !/Android/i.test(navigator.userAgent)) {
+    ['cs', 'en'].forEach(function (j) {
+      document.getElementById(j + '-bezKurtu').hidden = false;
+      document.getElementById(j + '-web').hidden = true;
+      document.getElementById(j + '-iphone').hidden = true;
+    });
+  }
+  if (kurt) {
+    document.getElementById('cs-kurt').textContent = ' na kurtu ' + kurt;
+    document.getElementById('en-kurt').textContent = ' on court ' + kurt;
+  }
+</script>
+</body>
+</html>
