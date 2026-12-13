@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://skoretap.com/sitemap.xml

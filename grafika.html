@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<script>
+  // Proti vložení do cizí stránky (clickjacking), jako turnaje.html. (kontrola 10)
+  (function () {
+    var cizi = true;
+    try { cizi = window.top !== window.self; } catch (e) { /* cizí rám */ }
+    if (!cizi) return;
+    var st = document.createElement('style');
+    st.textContent = 'body > *:not(#samostatne) { display: none !important; }';
+    document.head.appendChild(st);
+    document.addEventListener('DOMContentLoaded', function () {
+      var p = document.createElement('p');
+      p.id = 'samostatne';
+      p.style.cssText = 'margin:32px 16px;font:16px system-ui,sans-serif';
+      var a = document.createElement('a');
+      a.href = location.href; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = location.host + location.pathname;
+      p.appendChild(a);
+      document.body.appendChild(p);
+    });
+  })();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Grafika turnaje — Skoretap</title>
+<link rel="icon" href="/app/ikona-192.png">
+<!--
+  Studio grafiky turnaje (rozhodnuti/061, krok 1): obrázky a videa pro
+  Instagram a další sítě. Pořadatel si nastaví šablonu, formát, barvy,
+  písmo, pozadí, své logo a loga partnerů i kam je dát. Kreslí
+  app/turnaje/grafika.mjs. Nastavení a loga zůstávají jen v prohlížeči.
+  Zatím s ukázkovými daty; napojení na turnaj je krok 2.
+-->
+<style>
+  :root { --pozadi: #14141A; --karta: rgba(255,255,255,.07); --text: #FFFFFF; --tlumeny: rgba(255,255,255,.62); --micek: #C8F000; --cara: rgba(255,255,255,.12); --cervena: #FF3B2F; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--pozadi); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { max-width: 1240px; margin: 0 auto; padding: 18px 16px 0; }
+  .znacka { color: var(--micek); font-weight: 800; letter-spacing: .08em; font-size: 14px; text-decoration: none; }
+  h1 { font-size: 28px; margin: 14px 0 4px; }
+  p, .pozn { color: var(--tlumeny); }
+  .pozn { font-size: 14px; margin: 4px 0; }
+  main { max-width: 1240px; margin: 0 auto; padding: 12px 16px 48px; display: grid; grid-template-columns: minmax(300px, 420px) 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } .nahled { position: static !important; order: -1; } }
+  .panel details { background: var(--karta); border-radius: 16px; padding: 12px 16px; margin: 0 0 12px; }
+  .panel summary { font-weight: 800; cursor: pointer; padding: 4px 0; }
+  label { display: block; font-size: 14px; color: var(--tlumeny); margin: 10px 0 4px; }
+  input[type=text], select { width: 100%; font: inherit; background: rgba(255,255,255,.06); color: var(--text); border: 1px solid var(--cara); border-radius: 10px; padding: 9px 11px; }
+  select option { background: #222; }
+  input[type=range] { width: 100%; accent-color: var(--micek); }
+  input[type=checkbox] { accent-color: var(--micek); width: 18px; height: 18px; vertical-align: middle; margin-right: 8px; }
+  .zaskrt { color: var(--text); font-size: 15px; }
+  .radek { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .barvy { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .barvy label { margin: 0; text-align: center; font-size: 12px; }
+  input[type=color] { width: 100%; height: 44px; border: 1px solid var(--cara); border-radius: 10px; background: none; padding: 2px; cursor: pointer; }
+  .predvolba { border: 2px solid var(--cara); border-radius: 12px; padding: 0; width: 52px; height: 36px; cursor: pointer; overflow: hidden; display: flex; }
+  .predvolba span { flex: 1; }
+  .predvolba[aria-pressed=true] { border-color: var(--micek); }
+  .tlacitko { border: 1px solid var(--cara); background: transparent; color: var(--text); border-radius: 10px; padding: 8px 12px; font: inherit; font-size: 14px; cursor: pointer; }
+  .hlavni { border: 0; border-radius: 14px; padding: 12px 18px; background: var(--micek); color: #14141A; font: inherit; font-weight: 800; cursor: pointer; }
+  .hlavni:disabled, .tlacitko:disabled { opacity: .4; cursor: default; }
+  .polohy { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .polohy button { border: 1px solid var(--cara); background: transparent; color: var(--text); border-radius: 8px; padding: 8px 4px; font: inherit; font-size: 13px; cursor: pointer; }
+  .polohy button[aria-pressed=true] { background: var(--micek); color: #14141A; border-color: var(--micek); font-weight: 700; }
+  .loga { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .loga figure { margin: 0; background: rgba(255,255,255,.1); border-radius: 10px; padding: 6px; display: flex; align-items: center; gap: 6px; }
+  .loga img { height: 36px; max-width: 90px; object-fit: contain; }
+  .loga button { border: 0; background: none; color: var(--tlumeny); cursor: pointer; font-size: 18px; line-height: 1; }
+  .varovani { color: #FFB74D; font-size: 14px; margin: 8px 0 0; }
+  .nahled { position: sticky; top: 12px; }
+  .platno { background: repeating-conic-gradient(#222 0 25%, #1a1a1a 0 50%) 0 0 / 24px 24px; border-radius: 16px; padding: 16px; display: flex; justify-content: center; }
+  canvas { max-width: 100%; max-height: 72vh; border-radius: 10px; box-shadow: 0 6px 30px rgba(0,0,0,.5); }
+  .akce { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: center; }
+  .stav { text-align: center; font-size: 14px; color: var(--tlumeny); min-height: 20px; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <a class="znacka" href="/turnaje.html">SKORETAP</a>
+  <h1 id="nadpisStranky"></h1>
+  <p class="pozn" id="popisStranky"></p>
+  <p class="pozn" id="ucetInfo" role="status"></p>
+</header>
+<main>
+  <div class="panel" id="panel"></div>
+  <div class="nahled">
+    <div class="platno"><canvas id="platno" width="1080" height="1920"></canvas></div>
+    <div class="akce">
+      <button class="tlacitko" id="prehrat"></button>
+      <button class="hlavni" id="stahnoutObr"></button>
+      <button class="tlacitko" id="stahnoutVideo"></button>
+    </div>
+    <div class="stav" id="stav" role="status"></div>
+  </div>
+</main>
+<script type="module">
+  import * as G from './app/turnaje/grafika.mjs';
+  import { dataZTurnaje, TEXTY_CS } from './app/turnaje/grafika-data.mjs';
+  import { SERVER, KLIC as KLIC_API, relace, rpc } from './app/ucet.js';
+  import { formatujCas, platnePasmo } from './app/turnaje/cas.mjs';
+
+  var en = !/^cs|^sk/.test((new URLSearchParams(location.search).get('lang') || navigator.language || 'cs').toLowerCase());
+  document.documentElement.lang = en ? 'en' : 'cs';
+  var X = en ? {
+    nadpis: 'Tournament graphics', popis: 'Images and videos for Instagram and other networks. Set everything yourself — template, colours, your logo and partner logos. Open it from your tournament (button Graphics for Instagram) and it fills in real names and results. Your settings and logos stay only in this browser.',
+    sablona: 'Template', sablony: { tabulka: 'Group tables', pavouk: 'Knockout bracket', zapas: 'Match — who plays whom', vysledky: 'Results — top 3', program: 'Day programme' },
+    format: 'Format', formaty: { pribeh: 'Story 9:16', prispevek: 'Post 4:5', ctverec: 'Square 1:1' },
+    texty: 'Texts', nadpisPole: 'Heading (last word in the highlight colour)', podnadpis: 'Subheading', paticka: 'Footer',
+    barvy: 'Colours', predvolby: 'Presets', barva: { pozadi: 'Background', pozadi2: 'Gradient', zvyrazneni: 'Highlight', doplnkova: 'Accent', text: 'Text' },
+    varText: 'The text is hard to read on this background — choose more contrasting colours.', varZvyr: 'The highlight colour blends into the background.',
+    pozadi: 'Background', styly: { barva: 'One colour', prechod: 'Gradient', fotka: 'Own photo', video: 'Court video' },
+    video: 'Video', videoPopis: 'A short clip from the court (up to 20 s is used). It stays only in this window — it is not saved or sent anywhere, and its sound is not used. Play the animation to see it moving; Download video records it with the graphics.',
+    videoChybi: 'Upload a video — until then the background is one colour.', spatneVideo: 'This video cannot be played in the browser. Try MP4.',
+    novy: 'New result: {z}. The graphics are redrawn.', samo: 'Download the image automatically after every match', fotka: 'Photo', ztmaveni: 'Darken the photo',
+    pismo: 'Font', pisma: { siroke: 'Wide bold', klasicke: 'Classic', uzke: 'Narrow' },
+    logo: 'Your logo', nahrat: 'Upload', odebrat: 'Remove', poloha: 'Position', velikost: 'Size',
+    polohy: { 'nahore-vlevo': 'Top left', 'nahore-uprostred': 'Top centre', 'nahore-vpravo': 'Top right', 'dole-vlevo': 'Bottom left', 'dole-uprostred': 'Bottom centre', 'dole-vpravo': 'Bottom right' },
+    partneri: 'Partners', partneriPopis: 'Up to 6 logos in one strip.', pruh: 'Strip', pruhy: { nahore: 'Top', dole: 'Bottom', vypnuto: 'Hidden' }, napis: 'Label above the logos',
+    dalsi: 'More', animace: 'Animate (rows slide in)', znacka: 'Show skoretap.com in the corner', vychozi: 'Reset to default',
+    prehrat: 'Play animation', stahnoutObr: 'Download image', stahnoutVideo: 'Download video',
+    nahravam: 'Recording video… {s} s', hotovo: 'Done — the file is in your downloads.', bezVidea: 'This browser cannot record video. Try Chrome or Edge.',
+    ucetNe: 'You are not signed in: the look stays only in this browser.', prihlasit: 'Sign in',
+    ucetAno: 'The look (colours, font, logo, partners) is saved in your account and applies on all your devices and to all your tournaments.',
+    ucetUklada: 'Saving the look to your account…', ucetUlozeno: 'Look saved in your account.',
+    ucetChyba: 'The look could not be saved to your account (no connection?). It stays in this browser; it will try again with the next change.',
+    ucetNenacteno: 'The look from your account could not be loaded (no connection?). Drawing with the look from this browser; changes are not saved to the account until you reload the page.',
+    ucetVelke: 'The images are too large to save in your account. Use smaller logos or a smaller background photo.',
+    velkeLogo: 'The logo could not be saved in the browser (too large). It works now, but will not be remembered.', spatnySoubor: 'This is not an image.',
+    data: 'Tournament', ukazka: 'Sample data — open the graphics from your tournament (button Graphics for Instagram on the organiser page) to use real names and results.',
+    turnaj: 'Tournament: {t}', co: 'What to draw', nacitam: 'Loading the tournament…', neni: 'The tournament could not be loaded. Open the graphics again from the organiser page.',
+    nicTu: { tabulka: 'The standings appear after the draw.', pavouk: 'This tournament has no knockout yet.', zapas: 'No match with both sides known yet.', vysledky: 'The top 3 appear once the tournament is finished.', program: 'No more matches to play.' },
+    znovu: 'Reload', zive: 'Updates by itself: right away while the tournament page is open, otherwise every 30 seconds for a public tournament.', top3: 'TOP 3', programN: 'PROGRAMME',
+    td: { poradi: 'STANDINGS', skupina: 'GROUP {s}', finale: 'FINAL', semifinale: 'SEMI-FINAL {i}', ctvrtfinale: 'QUARTER-FINAL {i}', kolo: 'ROUND {k}', kolo_p: 'ROUND {k}', o3: '3RD PLACE', pasmo: 'PLACES {od}–{do}', pavouk: 'KNOCKOUT', utecha: 'CONSOLATION', kurt: 'Court {k}', vitez: 'Winner {z}', finaleSkore: 'Final {s}', z: 'P', v: 'W', sety: 'SETS', gemy: 'GAMES', body: 'PTS' },
+    hlavickaTym: 'PAIR', hlavickaHrac: 'PLAYER',
+    vzory: { tabulka: ['LEVEL C', 'CURRENT RESULTS', 'Live standings · results update live'], pavouk: ['LEVEL C', 'PLAY-OFF BRACKET', 'Play-off results update live'], zapas: ['SEMI-FINAL 1', 'LEVEL C · PLAY-OFF', ''], vysledky: ['LEVEL C', 'CONGRATULATIONS', '12 Dec 2026 · Skoretap Masters'], program: ['MASTERS 2026', 'WHEN TO WATCH', 'Watch live at skoretap.com'] },
+  } : {
+    nadpis: 'Grafika turnaje', popis: 'Obrázky a videa pro Instagram a další sítě. Všechno si nastavíte sami — šablonu, barvy, své logo i loga partnerů. Otevřete ji ze svého turnaje (tlačítko Grafika na Instagram) a doplní se skutečná jména a výsledky. Nastavení a loga zůstávají jen v tomhle prohlížeči.',
+    sablona: 'Šablona', sablony: { tabulka: 'Tabulky skupin', pavouk: 'Pavouk play-off', zapas: 'Zápas — kdo proti komu', vysledky: 'Výsledky — TOP 3', program: 'Program dne' },
+    format: 'Formát', formaty: { pribeh: 'Storýčko 9:16', prispevek: 'Příspěvek 4:5', ctverec: 'Čtverec 1:1' },
+    texty: 'Texty', nadpisPole: 'Nadpis (poslední slovo je v barvě zvýraznění)', podnadpis: 'Podnadpis', paticka: 'Patička',
+    barvy: 'Barvy', predvolby: 'Předvolby', barva: { pozadi: 'Pozadí', pozadi2: 'Přechod', zvyrazneni: 'Zvýraznění', doplnkova: 'Doplňková', text: 'Text' },
+    varText: 'Text bude na tomhle pozadí špatně čitelný — zvolte barvy s větším rozdílem.', varZvyr: 'Barva zvýraznění splývá s pozadím.',
+    pozadi: 'Pozadí', styly: { barva: 'Jedna barva', prechod: 'Přechod', fotka: 'Vlastní fotka', video: 'Video z kurtu' },
+    video: 'Video', videoPopis: 'Krátký záběr z kurtu (použije se nejvýš 20 s). Zůstává jen v tomhle okně — nikam se neukládá ani neposílá a jeho zvuk se nepoužije. Pohyb uvidíte v Přehrát animaci; Stáhnout video ho nahraje i s grafikou.',
+    videoChybi: 'Nahrajte video — do té doby je pozadí jednobarevné.', spatneVideo: 'Tohle video prohlížeč neumí přehrát. Zkuste MP4.',
+    novy: 'Nový výsledek: {z}. Grafika je překreslená.', samo: 'Po každém zápase stáhnout obrázek samo', fotka: 'Fotka', ztmaveni: 'Ztmavení fotky',
+    pismo: 'Písmo', pisma: { siroke: 'Široké tučné', klasicke: 'Klasické', uzke: 'Úzké' },
+    logo: 'Vaše logo', nahrat: 'Nahrát', odebrat: 'Odebrat', poloha: 'Kde', velikost: 'Velikost',
+    polohy: { 'nahore-vlevo': 'Nahoře vlevo', 'nahore-uprostred': 'Nahoře uprostřed', 'nahore-vpravo': 'Nahoře vpravo', 'dole-vlevo': 'Dole vlevo', 'dole-uprostred': 'Dole uprostřed', 'dole-vpravo': 'Dole vpravo' },
+    partneri: 'Partneři', partneriPopis: 'Až 6 log v jednom pruhu.', pruh: 'Pruh', pruhy: { nahore: 'Nahoře', dole: 'Dole', vypnuto: 'Skrytý' }, napis: 'Nápis nad logy',
+    dalsi: 'Další', animace: 'Animace (řádky postupně naskočí)', znacka: 'Ukázat skoretap.com v rohu', vychozi: 'Vrátit výchozí',
+    prehrat: 'Přehrát animaci', stahnoutObr: 'Stáhnout obrázek', stahnoutVideo: 'Stáhnout video',
+    nahravam: 'Nahrávám video… {s} s', hotovo: 'Hotovo — soubor je ve stažených.', bezVidea: 'Tenhle prohlížeč neumí nahrát video. Zkuste Chrome nebo Edge.',
+    ucetNe: 'Nejste přihlášený: vzhled zůstane jen v tomhle prohlížeči.', prihlasit: 'Přihlásit se',
+    ucetAno: 'Vzhled (barvy, písmo, logo, partneři) se ukládá do vašeho účtu a platí na všech vašich zařízeních a pro všechny vaše turnaje.',
+    ucetUklada: 'Ukládám vzhled do účtu…', ucetUlozeno: 'Vzhled je uložený v účtu.',
+    ucetChyba: 'Vzhled se nepodařilo uložit do účtu (není signál?). Zůstává v tomhle prohlížeči, zkusí se to znovu při další změně.',
+    ucetNenacteno: 'Vzhled z účtu se nepodařilo načíst (není signál?). Kreslí se podle tohoto prohlížeče; do účtu se změny neuloží, dokud stránku neobnovíte.',
+    ucetVelke: 'Obrázky jsou moc velké na uložení do účtu. Použijte menší loga nebo menší fotku pozadí.',
+    velkeLogo: 'Logo se nepodařilo uložit v prohlížeči (je moc velké). Teď funguje, ale nezapamatuje se.', spatnySoubor: 'Tohle není obrázek.',
+    data: 'Turnaj', ukazka: 'Ukázková data — otevřete grafiku ze svého turnaje (tlačítko Grafika na Instagram na stránce pořadatele) a budou tu skutečná jména a výsledky.',
+    turnaj: 'Turnaj: {t}', co: 'Co nakreslit', nacitam: 'Načítám turnaj…', neni: 'Turnaj se nepodařilo načíst. Otevřete grafiku znovu ze stránky pořadatele.',
+    nicTu: { tabulka: 'Pořadí bude po losu.', pavouk: 'Tenhle turnaj zatím nemá pavouka.', zapas: 'Zatím není zápas, kde by byli známí oba soupeři.', vysledky: 'TOP 3 bude, až turnaj skončí.', program: 'Už se nic dalšího nehraje.' },
+    znovu: 'Načíst znovu', zive: 'Obnovuje se samo: hned, když máte otevřenou stránku turnaje, jinak u veřejného turnaje každých 30 vteřin.', top3: 'TOP 3', programN: 'PROGRAM',
+    td: TEXTY_CS, hlavickaTym: 'DVOJICE', hlavickaHrac: 'HRÁČ',
+    vzory: { tabulka: ['LEVEL C', 'AKTUÁLNÍ VÝSLEDKY', 'Průběžné pořadí · výsledky se doplňují živě'], pavouk: ['LEVEL C', 'PLAY-OFF PAVOUK', 'Výsledky play-off doplníme živě'], zapas: ['SEMIFINÁLE 1', 'LEVEL C · PLAY-OFF', ''], vysledky: ['LEVEL C', 'GRATULACE', '12. 12. 2026 · Skoretap Masters'], program: ['MASTERS 2026', 'KDY SLEDOVAT', 'Sleduj živě na skoretap.com'] },
+  };
+  document.getElementById('nadpisStranky').textContent = X.nadpis;
+  document.getElementById('popisStranky').textContent = X.popis;
+  document.title = X.nadpis + ' — Skoretap';
+
+  // ---------------------------------------------------------- stav
+  var KLIC = 'skoretap.grafika', KLIC_OBR = 'skoretap.grafika.obr';
+  function nactiJson(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }
+  var n = Object.assign({}, G.VYCHOZI, nactiJson(KLIC) || {});
+  if (!localStorage.getItem(KLIC)) { var v0 = X.vzory[n.sablona]; n.nadpis = v0[0]; n.podnadpis = v0[1]; n.paticka = v0[2]; }
+  var ulozeneObr = nactiJson(KLIC_OBR) || { logo: null, partneri: [], pozadi: null };
+  var obr = { logo: null, partneri: [], pozadi: null, video: null };
+  // Video z kurtu (061, krok 4): jen v paměti okna, nikam se neukládá.
+  var videoUrl = null;
+  function nastavVideo(soubor) {
+    if (!soubor || !/^video\//.test(soubor.type)) { stav.textContent = X.spatneVideo; return; }
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    videoUrl = URL.createObjectURL(soubor);
+    var v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.loop = true; v.preload = 'auto';
+    v.onloadeddata = function () { obr.video = v; v.currentTime = Math.min(0.5, (v.duration || 1) / 2); };
+    v.onseeked = function () { if (!animace && !nahrava) nakresli(); };
+    v.onerror = function () { obr.video = null; stav.textContent = X.spatneVideo; };
+    v.src = videoUrl;
+    if (infoVidea) infoVidea.hidden = true;
+  }
+  var infoVidea = null;
+  function delkaVidea() { return obr.video && n.stylPozadi === 'video' && isFinite(obr.video.duration) ? Math.min(20, obr.video.duration) : 0; }
+  var stav = document.getElementById('stav');
+
+  // ---------------------------------------------------------- turnaj (061, krok 2)
+  // ?t=KOD: data turnaje. Stránka pořadatele je při otevření (a po každém
+  // obnovení) uloží do prohlížeče pod KLIC_TURNAJ — grafika se tak obnovuje
+  // sama a jde i u nezveřejněného turnaje. Bez nich se zkusí veřejný turnaj.
+  var KLIC_TURNAJ = 'skoretap.grafika.turnaj';
+  var kod = (new URLSearchParams(location.search).get('t') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  var turnaj = null, chybaTurnaje = false, volby = {};
+  // Nový výsledek (061, krok 4): po každém dohraném zápase se grafika
+  // překreslí, přehraje a ukáže, co přibylo; volitelně se obrázek stáhne sám.
+  var hotoveZapasy = null, KLIC_SAMO = 'skoretap.grafika.samo';
+  function jeHotovy(x) { return x.stav === 'dohrany' || x.stav === 'ukonceny'; }
+  function prijmi(d) {
+    var predtim = turnaj && volby.zapas != null ? turnaj.zapasy[volby.zapas] : null;
+    zpracuj(d);
+    var ted = turnaj.zapasy.filter(jeHotovy).map(function (x) { return x.cislo; });
+    var nove = hotoveZapasy ? turnaj.zapasy.filter(function (x) { return jeHotovy(x) && x.cislo && hotoveZapasy.indexOf(x.cislo) < 0; }) : [];
+    hotoveZapasy = ted;
+    // Zápas, který byl na kartě, je dohraný → karta přejde na další.
+    if (predtim && nove.some(function (x) { return x.cislo === predtim.cislo; })) {
+      var dalsi = turnaj.zapasy.findIndex(function (x) { return x.stav === 'bezi'; });
+      if (dalsi < 0) dalsi = turnaj.zapasy.findIndex(function (x) { return x.stav === 'planovany'; });
+      if (dalsi >= 0) { volby.zapas = dalsi; if (n.sablona === 'zapas') textyZTurnaje(); }
+    } else if (predtim) {
+      var stejny = turnaj.zapasy.findIndex(function (x) { return x.cislo === predtim.cislo; });
+      if (stejny >= 0) volby.zapas = stejny;
+    }
+    sestavData();
+    if (!nove.length) { if (!nahrava && !animace) nakresli(); return; }
+    var z = nove[nove.length - 1];
+    stav.textContent = X.novy.replace('{z}', z.data.nazev + ': ' + z.data.a + ' – ' + z.data.b + (z.data.skore ? ' ' + z.data.skore : ''));
+    if (nahrava) return;
+    var samo = false; try { samo = localStorage.getItem(KLIC_SAMO) === '1'; } catch (e) { /* bez paměti */ }
+    prehraj(samo ? function () { bObr.onclick(); } : null);
+  }
+  function zpracuj(d) {
+    var nast = d.nastaveni || {};
+    var pasmo = platnePasmo(nast.pasmo) ? nast.pasmo : null;
+    var cas = function (iso) { return formatujCas(iso, en ? 'en-GB' : 'cs-CZ', pasmo); };
+    turnaj = dataZTurnaje(d, X.td, cas);
+    turnaj.poHracich = nast.format === 'americano' || nast.format === 'mexicano';
+    // Zápas: napoprvé ten nejbližší, který se ještě hraje.
+    if (volby.zapas == null) { var i = turnaj.zapasy.findIndex(function (x) { return x.stav === 'bezi'; }); if (i < 0) i = turnaj.zapasy.findIndex(function (x) { return x.stav === 'planovany'; }); volby.zapas = Math.max(0, i); }
+  }
+  function zUloziste() {
+    var d = nactiJson(KLIC_TURNAJ);
+    return d && d.kod === kod ? d : null;
+  }
+  async function nactiTurnaj() {
+    if (kod.length !== 8) return;
+    var d = zUloziste();
+    if (!d) {
+      try {
+        var odp = await fetch(SERVER + '/rest/v1/rpc/tur_verejny', { method: 'POST', headers: { apikey: KLIC_API, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_kod: kod }) });
+        d = odp.ok ? await odp.json() : null;
+      } catch (e) { d = null; }
+    }
+    chybaTurnaje = !d;
+    if (d) prijmi(d);
+    // Veřejný turnaj bez otevřené stránky pořadatele: obnovit každých 30 s.
+    if (d && !zUloziste() && !obnovaVerejneho) obnovaVerejneho = setInterval(async function () {
+      if (zUloziste()) return;
+      try {
+        var o = await fetch(SERVER + '/rest/v1/rpc/tur_verejny', { method: 'POST', headers: { apikey: KLIC_API, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_kod: kod }) });
+        if (o.ok) { var dd = await o.json(); if (dd) prijmi(dd); }
+      } catch (e) { /* bez signálu příště */ }
+    }, 30000);
+  }
+  var obnovaVerejneho = null;
+  window.addEventListener('storage', function (e) {
+    if (e.key !== KLIC_TURNAJ || !kod) return;
+    var d = zUloziste(); if (!d) return;
+    prijmi(d);
+  });
+  // Co z turnaje nakreslit u šablony: seznam možností a vybraná.
+  function moznosti() {
+    if (!turnaj) return [];
+    if (n.sablona === 'tabulka') return turnaj.tabulky;
+    if (n.sablona === 'pavouk') return turnaj.pavouky;
+    if (n.sablona === 'zapas') return turnaj.zapasy;
+    if (n.sablona === 'vysledky') return turnaj.vysledky;
+    return turnaj.program.radky.length ? [{ nazev: X.programN, data: turnaj.program }] : [];
+  }
+  function vybrana() { var m = moznosti(); return m[Math.min(volby[n.sablona] || 0, m.length - 1)] || null; }
+  var PRAZDNE = { tabulka: { skupiny: [] }, pavouk: { sf: [] }, zapas: { a: '', b: '' }, vysledky: { mista: [] }, program: { radky: [] } };
+  function dataSablony() {
+    if (!turnaj) return null; // ukázka
+    var v = vybrana();
+    if (!v) return PRAZDNE[n.sablona];
+    if (n.sablona === 'tabulka') return Object.assign({ hlavicka: turnaj.poHracich ? X.hlavickaHrac : X.hlavickaTym }, v.data);
+    return v.data;
+  }
+  // Texty podle turnaje: nadpis = co to je, podnadpis = jméno turnaje.
+  function textyZTurnaje() {
+    if (!turnaj) return;
+    var v = vybrana();
+    n.nadpis = n.sablona === 'vysledky' ? X.top3 : n.sablona === 'program' ? X.programN : v ? (n.sablona === 'zapas' ? v.data.nazev : v.nazev) : n.nadpis;
+    n.podnadpis = (turnaj.nazev || '').toUpperCase();
+    if (pole_.nadpis) { pole_.nadpis.value = n.nadpis; pole_.podnadpis.value = n.podnadpis; }
+  }
+
+  function ulozNastaveni() { try { localStorage.setItem(KLIC, JSON.stringify(n)); } catch (e) { /* plné úložiště */ } naServer(); }
+  function ulozObrazky() {
+    naServer();
+    try { localStorage.setItem(KLIC_OBR, JSON.stringify(ulozeneObr)); return true; }
+    catch (e) { stav.textContent = X.velkeLogo; return false; }
+  }
+
+  // ---------------------------------------------------------- vzhled v účtu (061, krok 3)
+  // Přihlášený pořadatel má vzhled na serveru (grafika_vzhled): platí na
+  // všech jeho zařízeních a pro všechny jeho turnaje. Texty (nadpis,
+  // podnadpis, patička) patří k jednomu obrázku, ty se neukládají.
+  // Prohlížeč je dál záloha — bez signálu se kreslí z něj.
+  var TEXTY_OBRAZKU = ['nadpis', 'podnadpis', 'paticka'];
+  var ucetInfo = document.getElementById('ucetInfo');
+  var vUctu = !!relace(), casovac = null, ukladaSe = false, znovu = false;
+  function vzhledBezTextu() { var v = Object.assign({}, n); TEXTY_OBRAZKU.forEach(function (k) { delete v[k]; }); return v; }
+  function obrazkyProServer() { return { logo: ulozeneObr.logo || null, pozadi: ulozeneObr.pozadi || null, partneri: (ulozeneObr.partneri || []).filter(Boolean) }; }
+  function infoUctu(text, chyba) {
+    ucetInfo.textContent = text; ucetInfo.className = chyba ? 'varovani' : 'pozn';
+    if (!vUctu) { ucetInfo.appendChild(document.createTextNode(' ')); var a = el('a', '', X.prihlasit); a.href = 'ucet.html?zpet=grafika' + (kod ? '&t=' + kod : '') + (en ? '&lang=en' : '&lang=cs'); ucetInfo.appendChild(a); }
+  }
+  function naServer() {
+    if (!vUctu || !nacteno) return;
+    clearTimeout(casovac);
+    casovac = setTimeout(posliVzhled, 1500);
+  }
+  async function posliVzhled() {
+    if (ukladaSe) { znovu = true; return; }
+    ukladaSe = true; infoUctu(X.ucetUklada);
+    try {
+      await rpc('grafika_vzhled_uloz', { p_nastaveni: vzhledBezTextu(), p_obrazky: obrazkyProServer() });
+      infoUctu(X.ucetUlozeno);
+    } catch (e) {
+      if (e && e.message === 'odhlasen') { vUctu = false; infoUctu(X.ucetNe); }
+      else infoUctu(e && e.zprava === 'moc_velke' ? X.ucetVelke : X.ucetChyba, true);
+    }
+    ukladaSe = false;
+    if (znovu) { znovu = false; posliVzhled(); }
+  }
+  // Na začátku: vzhled z účtu má přednost. Účet ještě nic nemá → nahraje
+  // se tam, co je v prohlížeči (první přihlášení po kroku 1).
+  var nacteno = false;
+  async function nactiZUctu() {
+    if (!vUctu) { infoUctu(X.ucetNe); nacteno = true; return; }
+    try {
+      var v = await rpc('grafika_vzhled_nacti', {});
+      nacteno = true;
+      if (v && v.nastaveni) {
+        var texty = {}; TEXTY_OBRAZKU.forEach(function (k) { texty[k] = n[k]; });
+        n = Object.assign({}, G.VYCHOZI, v.nastaveni, texty);
+        var o = v.obrazky || {};
+        ulozeneObr = { logo: o.logo || null, pozadi: o.pozadi || null, partneri: Array.isArray(o.partneri) ? o.partneri : [] };
+        try { localStorage.setItem(KLIC, JSON.stringify(n)); localStorage.setItem(KLIC_OBR, JSON.stringify(ulozeneObr)); } catch (e) { /* jen záloha */ }
+        infoUctu(X.ucetAno);
+      } else {
+        infoUctu(X.ucetAno);
+        posliVzhled();
+      }
+    } catch (e) {
+      // Nenačteno = neukládat: jinak by starší vzhled z prohlížeče přepsal
+      // ten v účtu. Zkusí se znovu „Načíst znovu"/obnovením stránky.
+      if (e && e.message === 'odhlasen') { vUctu = false; nacteno = true; infoUctu(X.ucetNe); }
+      else infoUctu(X.ucetNenacteno, true);
+    }
+  }
+  function obrazekZUrl(url) {
+    return new Promise(function (ok) { if (!url) return ok(null); var im = new Image(); im.onload = function () { ok(im); }; im.onerror = function () { ok(null); }; im.src = url; });
+  }
+  // Nahraný obrázek se zmenší (logo 600 px, fotka 1600 px), ať se vejde do prohlížeče.
+  function zmensi(soubor, max, jakoJpeg) {
+    return new Promise(function (ok, chyba) {
+      if (!soubor || !/^image\//.test(soubor.type)) return chyba(new Error('obrazek'));
+      var r = new FileReader();
+      r.onload = function () {
+        var im = new Image();
+        im.onload = function () {
+          var s = Math.min(1, max / Math.max(im.width, im.height));
+          var c = document.createElement('canvas'); c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+          c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+          ok(c.toDataURL(jakoJpeg ? 'image/jpeg' : 'image/png', 0.85));
+        };
+        im.onerror = function () { chyba(new Error('obrazek')); };
+        im.src = r.result;
+      };
+      r.readAsDataURL(soubor);
+    });
+  }
+
+  // ---------------------------------------------------------- kreslení
+  var platno = document.getElementById('platno');
+  var ctx = platno.getContext('2d');
+  var animace = null, nahrava = false;
+  function velikost() { var f = G.FORMATY[n.format]; if (platno.width !== f.w || platno.height !== f.h) { platno.width = f.w; platno.height = f.h; } }
+  function nakresli(cas) { velikost(); G.kresli(ctx, n, dataSablony(), cas == null ? 999 : cas, obr); }
+  // drzet: kolik vteřin po náběhu se ještě kreslí (video se hýbe dál).
+  function prehraj(hotovo, drzet) {
+    if (animace) cancelAnimationFrame(animace);
+    var delka = G.delkaAnimace(n, dataSablony() || undefined) + 1.5 + (drzet || 0), start = performance.now();
+    var video = n.stylPozadi === 'video' && obr.video;
+    if (video) { try { obr.video.currentTime = 0; obr.video.play().catch(function () {}); } catch (e) { /* bez videa */ } }
+    (function snimek(t) {
+      var c = (t - start) / 1000;
+      nakresli(c);
+      if (c < delka) animace = requestAnimationFrame(snimek);
+      else { animace = null; if (video) obr.video.pause(); if (hotovo) hotovo(); }
+    })(start);
+  }
+  function zmena() { ulozNastaveni(); kontrolaCitelnosti(); if (!nahrava) nakresli(); }
+
+  // ---------------------------------------------------------- panel
+  var panel = document.getElementById('panel');
+  function el(tag, trida, text) { var e = document.createElement(tag); if (trida) e.className = trida; if (text != null) e.textContent = text; return e; }
+  function sekce(nazev, otevrena) { var d = el('details'); d.open = !!otevrena; d.appendChild(el('summary', '', nazev)); panel.appendChild(d); return d; }
+  function vyber(kam, popis, klic, moznosti, poZmene) {
+    kam.appendChild(el('label', '', popis));
+    var s = el('select');
+    Object.keys(moznosti).forEach(function (k) { var o = el('option', '', moznosti[k]); o.value = k; s.appendChild(o); });
+    s.value = n[klic];
+    s.onchange = function () { n[klic] = s.value; if (poZmene) poZmene(); zmena(); };
+    kam.appendChild(s); return s;
+  }
+  function pole(kam, popis, klic) {
+    kam.appendChild(el('label', '', popis));
+    var i = el('input'); i.type = 'text'; i.value = n[klic] || ''; i.maxLength = 80;
+    i.oninput = function () { n[klic] = i.value; zmena(); };
+    kam.appendChild(i); return i;
+  }
+  function posuvnik(kam, popis, klic, min, max, krok) {
+    kam.appendChild(el('label', '', popis));
+    var i = el('input'); i.type = 'range'; i.min = min; i.max = max; i.step = krok; i.value = n[klic];
+    i.oninput = function () { n[klic] = Number(i.value); zmena(); };
+    kam.appendChild(i); return i;
+  }
+  function zaskrtavatko(kam, popis, klic) {
+    var l = el('label', 'zaskrt'); var i = el('input'); i.type = 'checkbox'; i.checked = !!n[klic];
+    i.onchange = function () { n[klic] = i.checked; zmena(); };
+    l.appendChild(i); l.appendChild(document.createTextNode(popis)); kam.appendChild(l); return i;
+  }
+  function souborVstup(vic, priVyberu) {
+    var i = el('input'); i.type = 'file'; i.accept = 'image/*'; i.multiple = !!vic; i.hidden = true;
+    i.onchange = function () { priVyberu(Array.prototype.slice.call(i.files)); i.value = ''; };
+    return i;
+  }
+
+  var pole_ = {};
+  function sestavPanel() {
+    panel.textContent = '';
+    sekceDat = sekce(X.data, true);
+    var s1 = sekce(X.sablona, true);
+    vyber(s1, X.sablona, 'sablona', X.sablony, function () {
+      // Nová šablona = její vzorové texty, u turnaje texty z turnaje (pořadatel je pak přepíše).
+      var v = X.vzory[n.sablona]; n.nadpis = v[0]; n.podnadpis = v[1]; n.paticka = v[2];
+      pole_.nadpis.value = n.nadpis; pole_.podnadpis.value = n.podnadpis; pole_.paticka.value = n.paticka;
+      textyZTurnaje(); sestavData();
+    });
+    vyber(s1, X.format, 'format', X.formaty);
+
+    var s2 = sekce(X.texty, true);
+    pole_.nadpis = pole(s2, X.nadpisPole, 'nadpis');
+    pole_.podnadpis = pole(s2, X.podnadpis, 'podnadpis');
+    pole_.paticka = pole(s2, X.paticka, 'paticka');
+
+    var s3 = sekce(X.barvy, true);
+    s3.appendChild(el('label', '', X.predvolby));
+    var pr = el('div', 'radek'); s3.appendChild(pr);
+    var barvyVstupy = {};
+    Object.keys(G.PREDVOLBY).forEach(function (k) {
+      var p = G.PREDVOLBY[k], b = el('button', 'predvolba'); b.type = 'button'; b.title = k;
+      ['pozadi', 'zvyrazneni', 'doplnkova'].forEach(function (c) { var s = el('span'); s.style.background = p[c]; b.appendChild(s); });
+      b.setAttribute('aria-pressed', ['pozadi', 'pozadi2', 'zvyrazneni', 'doplnkova', 'text'].every(function (c) { return String(n[c]).toLowerCase() === p[c].toLowerCase(); }) ? 'true' : 'false');
+      b.onclick = function () {
+        Object.assign(n, p);
+        Object.keys(barvyVstupy).forEach(function (c) { barvyVstupy[c].value = n[c]; });
+        pr.querySelectorAll('.predvolba').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        zmena();
+      };
+      pr.appendChild(b);
+    });
+    var bv = el('div', 'barvy'); bv.style.marginTop = '12px'; s3.appendChild(bv);
+    ['pozadi', 'pozadi2', 'zvyrazneni', 'doplnkova', 'text'].forEach(function (c) {
+      var l = el('label'); var i = el('input'); i.type = 'color'; i.value = n[c];
+      i.oninput = function () { n[c] = i.value; pr.querySelectorAll('.predvolba').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); }); zmena(); };
+      barvyVstupy[c] = i; l.appendChild(i); l.appendChild(el('div', '', X.barva[c])); bv.appendChild(l);
+    });
+    varovani = el('p', 'varovani'); varovani.setAttribute('role', 'status'); s3.appendChild(varovani);
+
+    var s4 = sekce(X.pozadi);
+    var fotkaBlok = el('div');
+    var videoBlok = el('div');
+    vyber(s4, X.pozadi, 'stylPozadi', X.styly, function () { fotkaBlok.hidden = n.stylPozadi !== 'fotka'; videoBlok.hidden = n.stylPozadi !== 'video'; });
+    s4.appendChild(fotkaBlok); fotkaBlok.hidden = n.stylPozadi !== 'fotka';
+    s4.appendChild(videoBlok); videoBlok.hidden = n.stylPozadi !== 'video';
+    var vv = el('input'); vv.type = 'file'; vv.accept = 'video/*'; vv.hidden = true;
+    vv.onchange = function () { if (vv.files && vv.files[0]) nastavVideo(vv.files[0]); vv.value = ''; };
+    videoBlok.appendChild(el('label', '', X.video));
+    videoBlok.appendChild(el('p', 'pozn', X.videoPopis));
+    infoVidea = el('p', 'varovani', X.videoChybi); infoVidea.hidden = !!obr.video; videoBlok.appendChild(infoVidea);
+    var rv = el('div', 'radek'); rv.appendChild(vv);
+    var bv = el('button', 'tlacitko', X.nahrat); bv.type = 'button'; bv.onclick = function () { vv.click(); }; rv.appendChild(bv);
+    var bvo = el('button', 'tlacitko', X.odebrat); bvo.type = 'button';
+    bvo.onclick = function () { if (obr.video) obr.video.pause(); obr.video = null; if (videoUrl) { URL.revokeObjectURL(videoUrl); videoUrl = null; } infoVidea.hidden = false; zmena(); };
+    rv.appendChild(bvo); videoBlok.appendChild(rv);
+    posuvnik(videoBlok, X.ztmaveni, 'ztmaveni', 0, 0.85, 0.05);
+    var vf = souborVstup(false, async function (f) {
+      try { ulozeneObr.pozadi = await zmensi(f[0], 1600, true); obr.pozadi = await obrazekZUrl(ulozeneObr.pozadi); ulozObrazky(); zmena(); }
+      catch (e) { stav.textContent = X.spatnySoubor; }
+    });
+    fotkaBlok.appendChild(el('label', '', X.fotka));
+    var rf = el('div', 'radek'); rf.appendChild(vf);
+    var bf = el('button', 'tlacitko', X.nahrat); bf.type = 'button'; bf.onclick = function () { vf.click(); }; rf.appendChild(bf);
+    var bo = el('button', 'tlacitko', X.odebrat); bo.type = 'button'; bo.onclick = function () { ulozeneObr.pozadi = null; obr.pozadi = null; ulozObrazky(); zmena(); }; rf.appendChild(bo);
+    fotkaBlok.appendChild(rf);
+    posuvnik(fotkaBlok, X.ztmaveni, 'ztmaveni', 0, 0.85, 0.05);
+    vyber(s4, X.pismo, 'pismo', X.pisma);
+
+    var s5 = sekce(X.logo, true);
+    var nahledLoga = el('div', 'loga');
+    var vl = souborVstup(false, async function (f) {
+      try { ulozeneObr.logo = await zmensi(f[0], 600, false); obr.logo = await obrazekZUrl(ulozeneObr.logo); ulozObrazky(); kresliLoga(); zmena(); }
+      catch (e) { stav.textContent = X.spatnySoubor; }
+    });
+    var rl = el('div', 'radek'); rl.appendChild(vl);
+    var bl = el('button', 'tlacitko', X.nahrat); bl.type = 'button'; bl.onclick = function () { vl.click(); }; rl.appendChild(bl);
+    s5.appendChild(rl); s5.appendChild(nahledLoga);
+    s5.appendChild(el('label', '', X.poloha));
+    var pl = el('div', 'polohy'); s5.appendChild(pl);
+    G.POLOHY_LOGA.forEach(function (p) {
+      var b = el('button', '', X.polohy[p]); b.type = 'button'; b.setAttribute('aria-pressed', n.logoPoloha === p ? 'true' : 'false');
+      b.onclick = function () { n.logoPoloha = p; pl.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); zmena(); };
+      pl.appendChild(b);
+    });
+    posuvnik(s5, X.velikost, 'logoVelikost', 0.5, 1.6, 0.05);
+
+    var s6 = sekce(X.partneri, true);
+    s6.appendChild(el('p', 'pozn', X.partneriPopis));
+    var nahledPartneru = el('div', 'loga');
+    var vp = souborVstup(true, async function (soubory) {
+      for (var i = 0; i < soubory.length && ulozeneObr.partneri.length < 6; i++) {
+        try { var u = await zmensi(soubory[i], 600, false); ulozeneObr.partneri.push(u); obr.partneri.push(await obrazekZUrl(u)); }
+        catch (e) { stav.textContent = X.spatnySoubor; }
+      }
+      ulozObrazky(); kresliLoga(); zmena();
+    });
+    var rp = el('div', 'radek'); rp.appendChild(vp);
+    var bp = el('button', 'tlacitko', X.nahrat); bp.type = 'button'; bp.onclick = function () { vp.click(); }; rp.appendChild(bp);
+    s6.appendChild(rp); s6.appendChild(nahledPartneru);
+    vyber(s6, X.pruh, 'partneriPoloha', X.pruhy);
+    pole(s6, X.napis, 'partneriNapis');
+
+    function kresliLoga() {
+      nahledLoga.textContent = '';
+      if (ulozeneObr.logo) {
+        var f = el('figure'); var im = el('img'); im.src = ulozeneObr.logo; im.alt = X.logo; f.appendChild(im);
+        var x = el('button', '', '×'); x.type = 'button'; x.title = X.odebrat; x.setAttribute('aria-label', X.odebrat);
+        x.onclick = function () { ulozeneObr.logo = null; obr.logo = null; ulozObrazky(); kresliLoga(); zmena(); };
+        f.appendChild(x); nahledLoga.appendChild(f);
+      }
+      nahledPartneru.textContent = '';
+      ulozeneObr.partneri.forEach(function (u, i) {
+        var f = el('figure'); var im = el('img'); im.src = u; im.alt = X.partneri + ' ' + (i + 1); f.appendChild(im);
+        var x = el('button', '', '×'); x.type = 'button'; x.title = X.odebrat; x.setAttribute('aria-label', X.odebrat);
+        x.onclick = function () { ulozeneObr.partneri.splice(i, 1); obr.partneri.splice(i, 1); ulozObrazky(); kresliLoga(); zmena(); };
+        f.appendChild(x); nahledPartneru.appendChild(f);
+      });
+      bp.disabled = ulozeneObr.partneri.length >= 6;
+    }
+    kresliLoga();
+
+    var s7 = sekce(X.dalsi);
+    zaskrtavatko(s7, X.animace, 'animace');
+    zaskrtavatko(s7, X.znacka, 'znacka');
+    var bvch = el('button', 'tlacitko', X.vychozi); bvch.type = 'button'; bvch.style.marginTop = '10px';
+    bvch.onclick = function () {
+      n = Object.assign({}, G.VYCHOZI); var v = X.vzory[n.sablona]; n.nadpis = v[0]; n.podnadpis = v[1]; n.paticka = v[2];
+      sestavPanel(); textyZTurnaje(); sestavData(); zmena();
+    };
+    s7.appendChild(bvch);
+  }
+
+  var sekceDat = null;
+  function sestavData() {
+    if (!sekceDat) return;
+    while (sekceDat.childNodes.length > 1) sekceDat.removeChild(sekceDat.lastChild);
+    if (!kod) { sekceDat.appendChild(el('p', 'pozn', X.ukazka)); return; }
+    if (!turnaj) { sekceDat.appendChild(el('p', chybaTurnaje ? 'varovani' : 'pozn', chybaTurnaje ? X.neni : X.nacitam)); return; }
+    sekceDat.appendChild(el('p', '', X.turnaj.replace('{t}', turnaj.nazev || kod)));
+    var m = moznosti();
+    if (!m.length) sekceDat.appendChild(el('p', 'varovani', X.nicTu[n.sablona]));
+    else if (m.length > 1) {
+      sekceDat.appendChild(el('label', '', X.co));
+      var sel = el('select');
+      m.forEach(function (x, i) { var o = el('option', '', x.nazev); o.value = String(i); sel.appendChild(o); });
+      sel.value = String(Math.min(volby[n.sablona] || 0, m.length - 1));
+      sel.onchange = function () { volby[n.sablona] = Number(sel.value); textyZTurnaje(); zmena(); };
+      sekceDat.appendChild(sel);
+    }
+    var r = el('div', 'radek'); r.style.marginTop = '10px';
+    var b = el('button', 'tlacitko', X.znovu); b.type = 'button';
+    b.onclick = async function () { await nactiTurnaj(); sestavData(); nakresli(); };
+    r.appendChild(b); sekceDat.appendChild(r);
+    sekceDat.appendChild(el('p', 'pozn', X.zive));
+    var ls = el('label', 'zaskrt'); var cs = el('input'); cs.type = 'checkbox';
+    try { cs.checked = localStorage.getItem(KLIC_SAMO) === '1'; } catch (e) { /* bez paměti */ }
+    cs.onchange = function () { try { localStorage.setItem(KLIC_SAMO, cs.checked ? '1' : '0'); } catch (e) { /* bez paměti */ } };
+    ls.appendChild(cs); ls.appendChild(document.createTextNode(' ' + X.samo)); sekceDat.appendChild(ls);
+  }
+
+  var varovani = null;
+  function kontrolaCitelnosti() {
+    if (!varovani) return;
+    var v = G.varovaniCitelnosti(n);
+    varovani.textContent = [v.indexOf('text') >= 0 ? X.varText : '', v.indexOf('zvyrazneni') >= 0 ? X.varZvyr : ''].filter(Boolean).join(' ');
+  }
+
+  // ---------------------------------------------------------- tlačítka
+  var bPrehrat = document.getElementById('prehrat'), bObr = document.getElementById('stahnoutObr'), bVideo = document.getElementById('stahnoutVideo');
+  bPrehrat.textContent = X.prehrat; bObr.textContent = X.stahnoutObr; bVideo.textContent = X.stahnoutVideo;
+  function jmenoSouboru(pripona) { return 'skoretap-' + n.sablona + '-' + n.format + '.' + pripona; }
+  function stahni(url, jmeno) { var a = el('a'); a.href = url; a.download = jmeno; document.body.appendChild(a); a.click(); a.remove(); }
+  bPrehrat.onclick = function () { prehraj(); };
+  bObr.onclick = function () {
+    nakresli();
+    platno.toBlob(function (b) { var u = URL.createObjectURL(b); stahni(u, jmenoSouboru('png')); setTimeout(function () { URL.revokeObjectURL(u); }, 5000); stav.textContent = X.hotovo; }, 'image/png');
+  };
+  // Video: plátno se nahrává při přehrávání animace. MP4, kde to prohlížeč
+  // umí (Instagram ho bere vždy), jinak WebM.
+  var typVidea = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].filter(function (t) { return window.MediaRecorder && MediaRecorder.isTypeSupported(t); })[0];
+  if (!typVidea || !platno.captureStream) bVideo.disabled = true, bVideo.title = X.bezVidea;
+  bVideo.onclick = function () {
+    if (!typVidea) { stav.textContent = X.bezVidea; return; }
+    var proud = platno.captureStream(30), kusy = [];
+    var rec = new MediaRecorder(proud, { mimeType: typVidea, videoBitsPerSecond: 8000000 });
+    rec.ondataavailable = function (e) { if (e.data.size) kusy.push(e.data); };
+    rec.onstop = function () {
+      nahrava = false; bVideo.disabled = false; bPrehrat.disabled = false;
+      var b = new Blob(kusy, { type: typVidea.split(';')[0] }), u = URL.createObjectURL(b);
+      stahni(u, jmenoSouboru(/mp4/.test(typVidea) ? 'mp4' : 'webm'));
+      setTimeout(function () { URL.revokeObjectURL(u); }, 10000);
+      stav.textContent = X.hotovo;
+    };
+    nahrava = true; bVideo.disabled = true; bPrehrat.disabled = true;
+    // Po náběhu obrázek ještě 3 s stojí, ať se dá přečíst; s videem z kurtu
+    // se nahrává, dokud video běží (nejvýš 20 s).
+    var nabeh = G.delkaAnimace(n, dataSablony() || undefined) + 1.5;
+    var drzet = Math.max(3, delkaVidea() - nabeh);
+    stav.textContent = X.nahravam.replace('{s}', Math.ceil(nabeh + drzet));
+    rec.start();
+    prehraj(function () { rec.stop(); }, drzet);
+  };
+
+  // ---------------------------------------------------------- start
+  (async function () {
+    await nactiZUctu();
+    obr.logo = await obrazekZUrl(ulozeneObr.logo);
+    obr.pozadi = await obrazekZUrl(ulozeneObr.pozadi);
+    obr.partneri = (await Promise.all((ulozeneObr.partneri || []).map(obrazekZUrl))).filter(Boolean);
+    sestavPanel(); kontrolaCitelnosti(); sestavData();
+    if (kod) { await nactiTurnaj(); if (turnaj) textyZTurnaje(); sestavData(); }
+    prehraj();
+  })();
+</script>
+</body>
+</html>

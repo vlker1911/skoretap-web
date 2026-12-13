@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skoretap – výsledky turnaje / tournament results</title>
+<!-- Náhled odkazu v chatu: dvojjazyčně, skládá se bez skriptu (kontrola webu, 6. 12. 2026). -->
+<meta name="description" content="Živé výsledky, rozpis a pavouk turnaje v padelu. / Live padel tournament results, schedule and draw.">
+<meta property="og:title" content="Skoretap – výsledky turnaje / tournament results">
+<meta property="og:description" content="Živé výsledky, rozpis a pavouk turnaje v padelu. / Live padel tournament results, schedule and draw.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Skoretap">
+<meta property="og:image" content="https://skoretap.com/skoretap-ikona.png">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="/app/ikona-192.png">
+<!--
+  Veřejné výsledky turnaje (rozhodnuti/058, krok 4):
+    skoretap.com/vysledky.html?t=KOD            stránka turnaje
+    skoretap.com/vysledky.html?t=KOD&tv=1       televize v areálu (velké, bez ovládání)
+    skoretap.com/vysledky.html?t=KOD&okenko=1   okénko na web klubu (do <iframe>)
+  Jen když pořadatel turnaj zveřejnil (tur_verejny, migrace 022). Pořadí,
+  pavouk a kola počítá mozek turnajů (app/turnaje/) tady v prohlížeči.
+  Obnovuje se samo. Všechno se kreslí jako text, nikdy jako HTML.
+-->
+<style>
+  :root { --pozadi: #14141A; --karta: rgba(255,255,255,.07); --text: #FFFFFF; --tlumeny: rgba(255,255,255,.62); --micek: #C8F000; --cara: rgba(255,255,255,.12); }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; } /* atribut hidden platí i u tříd s display (kontrola 10, 7. 12. 2026) */
+  body { margin: 0; background: var(--pozadi); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1000px; margin: 0 auto; padding: 18px 16px 40px; }
+  .znacka { color: var(--micek); font-weight: 800; letter-spacing: .08em; font-size: 14px; text-decoration: none; }
+  h1 { font-size: 28px; margin: 12px 0 4px; }
+  h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--tlumeny); margin: 26px 0 10px; }
+  h3 { font-size: 15px; margin: 16px 0 6px; }
+  p, .pozn { color: var(--tlumeny); }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--cara); vertical-align: middle; }
+  th { color: var(--tlumeny); font-weight: 600; font-size: 13px; }
+  td.cislo { text-align: right; font-variant-numeric: tabular-nums; }
+  .tabulka { width: 100%; overflow-x: auto; }
+  .kurty { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .kurt { background: var(--karta); border-radius: 16px; padding: 14px 16px; }
+  .kurt.bezi { outline: 2px solid var(--micek); }
+  .kurt .nazev { color: var(--tlumeny); font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .kurt .tym { display: flex; justify-content: space-between; gap: 10px; font-size: 17px; margin-top: 6px; }
+  .kurt .skore { font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .kurt .stav { color: var(--micek); font-size: 12px; font-weight: 800; margin-top: 6px; }
+  .vitez { font-weight: 800; }
+  .ziva { color: var(--micek); font-weight: 800; }
+  .pata { margin-top: 30px; font-size: 13px; color: var(--tlumeny); }
+  .oznameni { background: var(--karta); border-left: 4px solid var(--micek); border-radius: 12px; padding: 12px 16px; margin: 16px 0; }
+  .oznameni b { color: var(--text); } .oznameni p { margin: 4px 0; color: var(--text); }
+  body.tv .oznameni { font-size: 1.4vw; }
+  /* Vyvolání na kurt (058, blok 3): výrazně, ať si toho hráči všimnou i z dálky */
+  .vyvolani { background: var(--micek); color: #14141A; border-radius: 12px; padding: 12px 16px; margin: 12px 0; font-weight: 800; font-size: 18px; }
+  body.tv .vyvolani { font-size: 2.2vw; padding: 1vw 1.6vw; }
+  body.okenko .vyvolani { font-size: 15px; }
+  .pata a { color: var(--micek); }
+  /* Server neodpověděl: poslední stav zůstává, jen malá poznámka (i na televizi). */
+  .chybaSite { font-size: 13px; color: var(--tlumeny); margin: 8px 0 0; }
+  body.tv .chybaSite { font-size: 1vw; }
+  /* Televize: velké, na celou obrazovku, bez odkazů */
+  body.tv main { max-width: none; padding: 2.2vw 3vw; }
+  body.tv h1 { font-size: 3.2vw; }
+  body.tv h2 { font-size: 1.3vw; }
+  body.tv table { font-size: 1.5vw; }
+  body.tv .kurty { grid-template-columns: repeat(auto-fill, minmax(26vw, 1fr)); gap: 1.2vw; }
+  body.tv .kurt .tym { font-size: 1.9vw; }
+  body.tv .kurt .nazev, body.tv .kurt .stav { font-size: 1.1vw; }
+  body.tv .sloupce { display: grid; grid-template-columns: 3fr 2fr; gap: 3vw; }
+  body.tv .pata, body.tv .jen-stranka { display: none; }
+  /* Okénko na web klubu: malé, průhledné okraje */
+  body.okenko main { padding: 10px; }
+  body.okenko h1 { font-size: 20px; }
+  body.okenko .jen-stranka { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <a class="znacka jen-stranka" href="/">SKORETAP</a>
+  <p class="chybaSite" id="chybaSite" role="status" hidden></p>
+  <div id="obsah"><p>Načítám… / Loading…</p></div>
+  <p class="pata" id="pata"></p>
+</main>
+<script type="module">
+  import { SERVER, KLIC } from './app/ucet.js';
+  import * as T from './app/turnaje/turnaj.mjs';
+  import { kresliMrizku } from './app/turnaje/mrizka-kresli.mjs';
+  import { okno } from './app/turnaje/mrizka.mjs';
+  import { kresliPavouka, kresliPrepinac, POHLEDY } from './app/turnaje/pavouk-kresli.mjs';
+  import { vyvolaneZapasy } from './app/turnaje/den.mjs';
+  import { formatujCas, platnePasmo } from './app/turnaje/cas.mjs';
+  var q = new URLSearchParams(location.search);
+  var kod = (q.get('t') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  var tv = q.get('tv') === '1', okenko = q.get('okenko') === '1';
+  if (tv) document.body.classList.add('tv');
+  if (okenko) document.body.classList.add('okenko');
+  var en = !/^cs|^sk/.test((q.get('lang') || navigator.language || 'cs').toLowerCase());
+  document.documentElement.lang = en ? 'en' : 'cs';
+  var X = en ? {
+    neni: 'This tournament is not public, or the link is incomplete.', zruseno: 'The tournament was cancelled.',
+    hrajeSe: 'Now on court', dalsi: 'Next', poradi: 'Standings', skupina: 'Group', pavouk: 'Knockout', kolo: 'Round {k}',
+    finale: 'Final', semifinale: 'Semi-final', ctvrtfinale: 'Quarter-final', kolo_p: 'Round {k}', vitez: 'Winner',
+    kurt: 'Court', hraje: 'LIVE', dohrano: 'final', bodyS: 'Pts', vyhry: 'W', zapasu: 'P', setyS: 'Sets', gemyS: 'Games', hrac: 'Player', tym: 'Pair',
+    pata: 'Live scores from the court with Skoretap — skoretap.com', o3: 'Match for 3rd place', pasmo: 'Places {od}–{do}', volno: 'free', skrec: 'retired', nenastoupil: 'no-show',
+    zmenaRozpisu: 'Schedule changed at {cas}', zmenaRadek: '{z}: now court {k} at {t} (was court {k0} at {t0})',
+    rozpis: 'Schedule', mz: { kurt: 'Court', bezCasu: 'No time yet — these matches go on as courts free up.', hrajeSe: 'playing', hotovo: 'finished', planovano: 'scheduled', chyba: '' },
+    utecha: 'Consolation', vitezUtechy: 'Consolation winner: {t}', volny: 'bye', pohledy: { A: 'One-sided', B: 'Two-sided', C: 'List' },
+    nastupuji: 'To court {k} now: {z}', nastupujiKratce: 'CALLED TO COURT', odlozeno: 'postponed',
+    nacitam: 'Loading…', chybaSite: 'Could not load, trying again.'
+  } : {
+    neni: 'Tenhle turnaj není zveřejněný, nebo odkaz není celý.', zruseno: 'Turnaj je zrušený.',
+    hrajeSe: 'Teď na kurtech', dalsi: 'Další zápasy', poradi: 'Pořadí', skupina: 'Skupina', pavouk: 'Pavouk', kolo: '{k}. kolo',
+    finale: 'Finále', semifinale: 'Semifinále', ctvrtfinale: 'Čtvrtfinále', kolo_p: '{k}. kolo', vitez: 'Vítěz',
+    kurt: 'Kurt', hraje: 'HRAJE SE', dohrano: 'konec', bodyS: 'Body', vyhry: 'V', zapasu: 'Z', setyS: 'Sety', gemyS: 'Gemy', hrac: 'Hráč', tym: 'Dvojice',
+    pata: 'Skóre živě z kurtu se Skoretapem — skoretap.com', o3: 'O 3. místo', pasmo: 'O {od}.–{do}. místo', volno: 'volno', skrec: 'skreč', nenastoupil: 'nenastoupil',
+    zmenaRozpisu: 'Změna rozpisu v {cas}', zmenaRadek: '{z}: nově kurt {k} v {t} (bylo kurt {k0} v {t0})',
+    rozpis: 'Rozpis', mz: { kurt: 'Kurt', bezCasu: 'Zatím bez času — tyhle zápasy se hrají, jak se kurty uvolní.', hrajeSe: 'hraje se', hotovo: 'odehráno', planovano: 'naplánováno', chyba: '' },
+    utecha: 'Útěcha', vitezUtechy: 'Vítěz útěchy: {t}', volny: 'volný los', pohledy: { A: 'Jednostranný', B: 'Oboustranný', C: 'Seznam' },
+    nastupuji: 'Na kurt {k} nastupují: {z}', nastupujiKratce: 'NASTUPUJÍ', odlozeno: 'odloženo',
+    nacitam: 'Načítám…', chybaSite: 'Nepodařilo se načíst, zkouším znovu.'
+  };
+  // Zobrazení pavouka, které si divák vybral (058, blok 2); jen v tomhle prohlížeči.
+  var mujPohled = null, posunPavouka = {}, posledni = null;
+  try { mujPohled = localStorage.getItem('skoretap.vysledky.pavouk'); } catch (e) { /* nevadí */ }
+  if (POHLEDY.indexOf(mujPohled) < 0) mujPohled = null;
+  var obsah = document.getElementById('obsah');
+  document.getElementById('pata').textContent = X.pata;
+  obsah.firstChild.textContent = X.nacitam;
+  var chybaSite = document.getElementById('chybaSite');
+  chybaSite.textContent = X.chybaSite;
+  function el(tag, trida, text) { var e = document.createElement(tag); if (trida) e.className = trida; if (text != null) e.textContent = text; return e; }
+  // Časy v pásmu turnaje (nastaveni.pasmo); divák v jiném pásmu uvidí
+  // i zkratku („10:00 SEČ"). Dřív v pásmu prohlížeče diváka (kontrola 12, 7. 12. 2026).
+  var pasmoT = null;
+  function hhmm(iso) { return formatujCas(iso, en ? 'en-GB' : 'cs-CZ', pasmoT); }
+
+  // „Není zveřejněný" jen tehdy, když server odpoví 200 a prázdně. Chyba
+  // serveru (5xx, 429 při zahlcení) ani výpadek signálu živý pavouk
+  // nepřepíše — zůstane poslední stav a malá poznámka (kontrola webu, 6. 12. 2026).
+  // hotovo(true, zivy) / hotovo(false) pro plánovač níže (kontrola 10, 7. 12. 2026).
+  async function nacti(hotovo) {
+    if (kod.length !== 8) { kresli(null); hotovo(true, false); return; }
+    var d;
+    try {
+      var odp = await fetch(SERVER + '/rest/v1/rpc/tur_verejny', {
+        method: 'POST', headers: { apikey: KLIC, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_kod: kod })
+      });
+      if (!odp.ok) throw new Error('server ' + odp.status);
+      d = await odp.json();
+    } catch (e) { chybaSite.hidden = false; hotovo(false); return; }
+    chybaSite.hidden = true;
+    hotovo(true, !!d && Array.isArray(d.zapasy) && d.zapasy.some(function (z) { return z.stav === 'bezi'; }));
+    kresli(d);
+  }
+
+  // Kdy se znovu zeptat serveru (kontrola 10, 7. 12. 2026). Když se živě
+  // hraje, po 10 s, jinak po klidMs. Když stránka není vidět, neptá se
+  // vůbec. Po chybě čeká déle (20, 40, 60 s). Vše ±20 %, ať se diváci
+  // neptají ve stejnou vteřinu. nacti(hotovo) zavolá hotovo(true, zivy)
+  // nebo hotovo(false); bez odpovědi do 20 s se to počítá jako chyba.
+  function planovac(nacti, klidMs) {
+    var pl = { chyb: 0, zivy: false, konec: false, skryto: false };
+    var casovac = null, leti = false, cislo = 0;
+    function stoji() { return pl.konec || pl.skryto || !!document.hidden; }
+    function naplanuj() {
+      clearTimeout(casovac);
+      if (stoji()) return;
+      var ms = pl.chyb ? Math.min(60000, 10000 * Math.pow(2, pl.chyb)) : (pl.zivy ? 10000 : klidMs);
+      casovac = setTimeout(pl.ted, ms * (0.8 + Math.random() * 0.4));
+    }
+    pl.ted = function () {
+      clearTimeout(casovac);
+      if (leti || stoji()) return;
+      leti = true;
+      var muj = ++cislo;
+      var pojistka = setTimeout(function () { hotovo(false); }, 20000);
+      function hotovo(ok, zivy) {
+        if (muj !== cislo || !leti) return;
+        leti = false;
+        clearTimeout(pojistka);
+        if (ok) { pl.chyb = 0; pl.zivy = !!zivy; } else { pl.chyb++; }
+        naplanuj();
+      }
+      nacti(hotovo);
+    };
+    pl.vidim = function (ano) { pl.skryto = !ano; if (ano) pl.ted(); else clearTimeout(casovac); };
+    document.addEventListener('visibilitychange', function () { if (document.hidden) clearTimeout(casovac); else pl.ted(); });
+    return pl;
+  }
+
+  // Skóre zápasu jako text: „6:4 2:1 (30:15)", u Americana „12:9".
+  function skore(z) {
+    var s = z.skore || {};
+    if (Array.isArray(s.body) && !s.sety) return s.body[0] + ':' + s.body[1];
+    var t = (s.sety || []).map(function (x) { return x[0] + ':' + x[1]; }).join('  ');
+    // Třetí shoda se star pointem: „SP" jako v telefonu, ne „40:40".
+    // (kontrola 14, 8. 12. 2026)
+    if (z.stav === 'bezi' && Array.isArray(s.body)) t += '  (' + (s.star_point ? 'SP' : s.body.join(':')) + ')';
+    return t;
+  }
+  function strana(n, x) { return (Array.isArray(x) ? x : [x]).map(function (id) { return T.jmeno(n, id); }).join(' / '); }
+
+  function kresli(d) {
+    posledni = d;
+    obsah.textContent = '';
+    if (kod.length !== 8 || !d) { obsah.appendChild(el('p', '', X.neni)); return; }
+    var n = d.nastaveni || {}; n.kola = n.kola || []; n.kurty = n.kurty || [];
+    pasmoT = platnePasmo(n.pasmo) ? n.pasmo : null; // starší turnaj bez pásma: prohlížeč jako dřív
+    var cislo = (d.zapasy[0] && d.zapasy[0].cislo.split('/')[0]) || '';
+    document.title = (d.nazev || 'Skoretap') + ' — Skoretap';
+    obsah.appendChild(el('h1', '', d.nazev));
+    obsah.appendChild(el('p', '', [d.misto, d.poradatel].filter(Boolean).join(' · ')));
+    if (d.zruseno) { obsah.appendChild(el('p', '', X.zruseno)); return; }
+    if (!n.kola.length) return;
+
+    var podle = new Map(d.zapasy.map(function (z) { return [z.cislo, z]; }));
+    // Všechny zápasy s hráči: kola i pavouk.
+    var vse = [];
+    n.kola.forEach(function (k, r) { k.zapasy.forEach(function (m, i) {
+      var c = cislo + '/K' + (r + 1) + '-' + (i + 1);
+      vse.push({ z: podle.get(c), a: strana(n, m.a), b: strana(n, m.b), popis: X.kolo.replace('{k}', r + 1) });
+    }); });
+    // Playoff: pavouk, Final Four nebo pásma (i zápas o 3. místo).
+    var playoffy = T.stavPlayoffu(n, cislo, d.zapasy);
+    playoffy.forEach(function (p) {
+      p.kola.forEach(function (kolo, k) { kolo.forEach(function (m, i) {
+        if (m.volny || !m.a || !m.b) return;
+        vse.push({ z: podle.get(p.predpona + (k + 1) + '-' + (i + 1)), a: T.jmeno(n, m.a), b: T.jmeno(n, m.b), popis: (p.utecha ? X.utecha + ' · ' : '') + nazevKola(k, p.kola.length) });
+      }); });
+      if (p.o3zapas && p.o3zapas.a && p.o3zapas.b) vse.push({ z: podle.get(p.o3zapas.cislo), a: T.jmeno(n, p.o3zapas.a), b: T.jmeno(n, p.o3zapas.b), popis: X.o3 });
+    });
+
+    // Oznámení o změně rozpisu (058, mřížka část 4): poslední, nejvýš 6 hodin
+    // staré. Nové místo a čas se berou ze zápasu (mezitím se mohl posunout).
+    var ozn = (d.oznameni || [])[0];
+    if (!okenko && ozn && Date.parse(d.ted) - Date.parse(ozn.kdy) < 6 * 3600000) {
+      var popisy = new Map(vse.filter(function (x) { return x.z; }).map(function (x) { return [x.z.cislo, x]; }));
+      var box = el('div', 'oznameni'); box.appendChild(el('b', '', X.zmenaRozpisu.replace('{cas}', hhmm(ozn.kdy))));
+      (ozn.zmeny || []).slice(0, 12).forEach(function (zm) {
+        var x = popisy.get(zm.cislo); if (!x || !x.z) return;
+        box.appendChild(el('p', '', X.zmenaRadek.replace('{z}', x.a + ' – ' + x.b).replace('{k}', x.z.kurt).replace('{t}', x.z.kdy ? hhmm(x.z.kdy) : '…')
+          .replace('{k0}', zm.kurt_pred || '…').replace('{t0}', zm.kdy_pred ? hhmm(zm.kdy_pred) : '…')));
+      });
+      if (box.childNodes.length > 1) obsah.appendChild(box);
+    }
+
+    // Vyvolání na kurt (058, blok 3): pořadatel zavolal zápas, ještě nezačal;
+    // řádek zmizí, jakmile zápas začne, nebo po 20 minutách.
+    var odlozeno = n.odlozeno || {};
+    // Čas vyvolání dává od 036 server, porovnává se proto s časem serveru (kontrola 2, 5. 12. 2026).
+    var tedV = Date.parse(d.ted) || Date.now();
+    var popisCisla = new Map(vse.filter(function (x) { return x.z; }).map(function (x) { return [x.z.cislo, x]; }));
+    var vyvolane = vyvolaneZapasy(d.zapasy, n.vyvolano, tedV).filter(function (v) { return !odlozeno[v.z.cislo] && popisCisla.has(v.z.cislo); });
+    var vyvolaneCisla = new Set(vyvolane.map(function (v) { return v.z.cislo; }));
+    vyvolane.forEach(function (v) {
+      var x = popisCisla.get(v.z.cislo);
+      obsah.insertBefore(el('div', 'vyvolani', X.nastupuji.replace('{k}', v.z.kurt).replace('{z}', x.a + ' – ' + x.b)), obsah.querySelector('.oznameni'));
+    });
+
+    var sloupce = el('div', 'sloupce'); obsah.appendChild(sloupce);
+    var vlevo = el('div'), vpravo = el('div'); sloupce.appendChild(vlevo); sloupce.appendChild(vpravo);
+
+    // Kurty: co se hraje teď, jinak další zápas na kurtu.
+    vlevo.appendChild(el('h2', '', X.hrajeSe));
+    var kurty = el('div', 'kurty'); vlevo.appendChild(kurty);
+    var nazvyKurtu = Array.from(new Set(n.kurty.concat(vse.map(function (x) { return x.z && x.z.kurt; }).filter(Boolean))));
+    nazvyKurtu.forEach(function (k) {
+      var naKurtu = vse.filter(function (x) { return x.z && x.z.kurt === k; });
+      var bezi = naKurtu.find(function (x) { return x.z.stav === 'bezi'; });
+      var dalsi = naKurtu.filter(function (x) { return x.z.stav === 'planovany' && !odlozeno[x.z.cislo]; }) // odložený není další (058, blok 3)
+        .sort(function (p, q2) { return (p.z.kdy || '9').localeCompare(q2.z.kdy || '9'); })[0];
+      var x = bezi || dalsi;
+      var karta = el('div', 'kurt' + (bezi ? ' bezi' : ''));
+      karta.appendChild(el('div', 'nazev', X.kurt + ' ' + k + (x && !bezi && x.z.kdy ? ' · ' + hhmm(x.z.kdy) : '')));
+      if (!x) karta.appendChild(el('div', 'pozn', X.volno));
+      else {
+        var sk = bezi ? skore(x.z) : '';
+        var r1 = el('div', 'tym'); r1.appendChild(el('span', '', x.a)); karta.appendChild(r1);
+        var r2 = el('div', 'tym'); r2.appendChild(el('span', '', x.b)); karta.appendChild(r2);
+        if (sk) { var s = el('div', 'tym'); s.appendChild(el('span', 'skore', sk)); karta.appendChild(s); }
+        karta.appendChild(el('div', 'stav', bezi ? X.hraje : vyvolaneCisla.has(x.z.cislo) ? X.nastupujiKratce : x.popis));
+      }
+      kurty.appendChild(karta);
+    });
+
+    // Pořadí (vyřazovací pavouk tabulku nemá, pořadí je v pavouku)
+    var tabulky = T.poradi(n, cislo, d.zapasy);
+    if (tabulky.length) vpravo.appendChild(el('h2', '', X.poradi));
+    tabulky.forEach(function (p) {
+      if (p.skupina !== null) vpravo.appendChild(el('h3', '', X.skupina + ' ' + String.fromCharCode(65 + p.skupina)));
+      var poHracich = T.jePoHracich(n);
+      var tb = el('table'), h = el('tr');
+      // Dvojice na body: místo setů a gemů body získané : ztracené (kontrola 5. 12. 2026).
+      var naBody = !poHracich && n.pocitani && n.pocitani.typ === 'body';
+      (poHracich ? ['#', X.hrac, X.bodyS, X.vyhry] : naBody ? ['#', X.tym, X.vyhry, X.bodyS] : ['#', X.tym, X.vyhry, X.setyS, X.gemyS]).forEach(function (x) { h.appendChild(el('th', '', x)); });
+      tb.appendChild(h);
+      p.tabulka.forEach(function (r) {
+        var tr = el('tr');
+        var hodnoty = poHracich ? [r.misto, r.hrac, r.body, r.vyhry] : naBody ? [r.misto, T.jmeno(n, r.tym), r.vyhry, r.bodyPro + ':' + r.bodyProti] : [r.misto, T.jmeno(n, r.tym), r.vyhry, plus(r.sety), plus(r.gemy)];
+        hodnoty.forEach(function (x, i) { tr.appendChild(el('td', i === 1 ? '' : 'cislo', String(x))); });
+        tb.appendChild(tr);
+      });
+      var o = el('div', 'tabulka'); o.appendChild(tb); vpravo.appendChild(o);
+    });
+
+    // Playoff jako pavouk (058, blok 2): jednostranný, oboustranný nebo
+    // seznam. Výchozí zvolí pořadatel, divák si může přepnout; televize
+    // ukazuje pavouka přes celou šířku, na široké obrazovce oboustranně.
+    // Přepnutí jen překreslí — data se nemění.
+    var hlavnich = playoffy.filter(function (p) { return !p.utecha; }).length;
+    var kamPavouk = vlevo;
+    if (tv && playoffy.length) { kamPavouk = el('div'); obsah.appendChild(kamPavouk); }
+    var pohledPavouka = tv ? (innerWidth >= 1100 ? 'B' : 'A') : (mujPohled || n.zobrazeniPavouka || 'A');
+    playoffy.forEach(function (p, b) {
+      kamPavouk.appendChild(el('h2', '', p.utecha ? X.utecha : hlavnich > 1 ? X.pasmo.replace('{od}', p.od).replace('{do}', p.od + (p.pocet || 4) - 1) : X.pavouk)); // neúplné pásmo má méně než 4 (kontrola 5. 12. 2026)
+      if (b === 0 && !tv) kresliPrepinac(kamPavouk, pohledPavouka, X.pohledy, function (x) {
+        mujPohled = x;
+        try { localStorage.setItem('skoretap.vysledky.pavouk', x); } catch (e) { /* nevadí */ }
+        if (posledni) kresli(posledni);
+      });
+      kresliPavouka(kamPavouk, {
+        stav: p, zapasy: podle, jmeno: function (id) { return T.jmeno(n, id); },
+        nasazeni: p.utecha ? null : function (id) { return T.cisloNasazeni(n, id); },
+        pohled: pohledPavouka, tv: tv,
+        X: { finale: X.finale, semifinale: X.semifinale, ctvrtfinale: X.ctvrtfinale, kolo_p: X.kolo_p, o3: X.o3, volny: X.volny, skrec: X.skrec, nenastoupil: X.nenastoupil, hraje: X.hraje, kurt: X.kurt },
+        cas: hhmm, posun: posunPavouka[b], naPosun: function (x) { posunPavouka[b] = x; }
+      });
+      p.mista.forEach(function (id, i) { kamPavouk.appendChild(el('p', i === 0 ? 'vitez' : 'pozn', (p.od + i) + '. ' + T.jmeno(n, id))); });
+      if (p.utecha && p.vitez) kamPavouk.appendChild(el('p', 'vitez', X.vitezUtechy.replace('{t}', T.jmeno(n, p.vitez))));
+    });
+
+    // Rozpis v mřížce kurty × čas (058) — jen na stránce, ke čtení.
+    if (!tv && !okenko) {
+      var sPopisem = new Map(vse.filter(function (x) { return x.z; }).map(function (x) { return [x.z.cislo, x]; }));
+      if (sPopisem.size) {
+        vlevo.appendChild(el('h2', '', X.rozpis));
+        var kamM = el('div'); vlevo.appendChild(kamM);
+        var tedM = Date.parse(d.ted) || Date.now();
+        var delkaM = n.delkaMin || 30;
+        kresliMrizku(kamM, {
+          zapasy: Array.from(sPopisem.values()).map(function (x) { return x.z; }), kurty: n.kurty, delkaMin: delkaM, ted: tedM, en: en, X: X.mz, hodiny: n.kurtyHodiny, pasmo: pasmoT,
+          popis: function (z) {
+            var x = sPopisem.get(z.cislo), w = okno(z, delkaM, tedM);
+            var sk = z.stav === 'planovany' ? (odlozeno[z.cislo] ? ' · ' + X.odlozeno : '') : ' · ' + skore(z);
+            return { maly: (w ? hhmm(w.od) + '–' + hhmm(w.do) + ' · ' : '') + x.popis + sk, a: x.a, b: x.b };
+          }
+        });
+      }
+    }
+
+    // Kola (jen na stránce, televize ukazuje kurty a pořadí)
+    if (!tv && !okenko) {
+      for (var r = n.kola.length - 1; r >= 0; r--) {
+        if (!n.kola[r].zapasy.length) continue; // značka vyřazovacího pavouka (058, blok 2)
+        vlevo.appendChild(el('h2', 'jen-stranka', X.kolo.replace('{k}', r + 1)));
+        var tb2 = el('table', 'jen-stranka');
+        n.kola[r].zapasy.forEach(function (m, i) {
+          var z = podle.get(cislo + '/K' + (r + 1) + '-' + (i + 1));
+          var v = T.vysledek(z);
+          tb2.appendChild(radek(strana(n, m.a), strana(n, m.b), z, v.hotovo ? v.vitez : null, odlozeno));
+        });
+        vlevo.appendChild(tb2);
+      }
+    }
+  }
+
+  function radek(a, b, z, vitez, odlozeno) {
+    var tr = el('tr');
+    var td = el('td');
+    td.appendChild(el('div', vitez === 0 ? 'vitez' : '', a));
+    td.appendChild(el('div', vitez === 1 ? 'vitez' : '', b));
+    tr.appendChild(td);
+    var s = z ? skore(z) : '';
+    // Kdo skrečoval / nenastoupil (`_a`/`_b` v důvodu) — vítěz je tučně,
+    // ale samotné „(skreč)" neříkalo, kdo vzdal. (kontrola 14, 8. 12. 2026)
+    if (z && z.duvod) {
+      var kdo = /_a$/.test(z.duvod) ? a : /_b$/.test(z.duvod) ? b : '';
+      var proc = /^skrec/.test(z.duvod) ? X.skrec : /^nenastoupil/.test(z.duvod) ? X.nenastoupil : '…';
+      s += ' (' + proc + (kdo && proc !== '…' ? ': ' + kdo : '') + ')';
+    }
+    if (z && z.stav === 'planovany' && odlozeno && odlozeno[z.cislo]) s = X.odlozeno; // jen „odloženo", důvod je pořadatele
+    // Živé skóre jen barvou — nápis by se v úzké tabulce lámal.
+    tr.appendChild(el('td', z && z.stav === 'bezi' ? 'ziva cislo' : 'cislo', s));
+    return tr;
+  }
+  function plus(x) { return x > 0 ? '+' + x : String(x); }
+  function nazevKola(k, kol) {
+    var od = kol - k;
+    return od === 1 ? X.finale : od === 2 ? X.semifinale : od === 3 ? X.ctvrtfinale : X.kolo_p.replace('{k}', k + 1);
+  }
+
+  // Když se hraje, po 10 s, jinak po minutě, televize po 30 s — ať se
+  // „nastupují" mezi koly neukáže pozdě (kontrola 10, 7. 12. 2026; dřív
+  // napevno 10/15 s). Okénko na webu klubu mimo obrazovku se neptá.
+  var pl = planovac(nacti, tv ? 30000 : 60000);
+  pl.ted();
+  if (okenko && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (e) { pl.vidim(e[e.length - 1].isIntersecting); }).observe(document.body);
+  }
+</script>
+</body>
+</html>
